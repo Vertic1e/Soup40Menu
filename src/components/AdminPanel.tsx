@@ -1,0 +1,493 @@
+"use client";
+
+import { useState, useEffect } from "react";
+import type { RestaurantInfo, Category, MenuItem } from "@/types/menu";
+
+interface Props {
+  info: RestaurantInfo | null;
+  categories: Category[];
+  menuItems: MenuItem[];
+  onClose: () => void;
+  onRefresh: () => Promise<void>;
+}
+
+type Tab = "restaurant" | "categories" | "items";
+
+const ICON_OPTIONS = ["🍽️", "🥤", "🍜", "🍖", "🦐", "🐟", "🍱", "🥗", "🍢", "🍡", "☕", "🍺", "🥂", "🍹", "🧃"];
+
+export default function AdminPanel({ info, categories, menuItems, onClose, onRefresh }: Props) {
+  const [tab, setTab] = useState<Tab>("restaurant");
+  const [saving, setSaving] = useState(false);
+  const [deleting, setDeleting] = useState<number | null>(null);
+
+  // Restaurant info form
+  const [resForm, setResForm] = useState({
+    name: info?.name ?? "",
+    subtitle: info?.subtitle ?? "",
+    phone: info?.phone ?? "",
+    telegramUrl: info?.telegramUrl ?? "",
+    locationUrl: info?.locationUrl ?? "",
+    wifiPassword: info?.wifiPassword ?? "",
+  });
+
+  // Category form
+  const [catForm, setCatForm] = useState({ name: "", icon: "🍽️" });
+  const [editingCat, setEditingCat] = useState<Category | null>(null);
+
+  // Menu item form
+  const [itemForm, setItemForm] = useState({
+    categoryId: categories[0]?.id ?? 0,
+    name: "",
+    description: "",
+    price: "",
+    imageUrl: "",
+    available: true,
+  });
+  const [editingItem, setEditingItem] = useState<MenuItem | null>(null);
+
+  useEffect(() => {
+    document.body.style.overflow = "hidden";
+    return () => { document.body.style.overflow = ""; };
+  }, []);
+
+  // ---- Restaurant Info ----
+  async function saveRestaurantInfo() {
+    setSaving(true);
+    try {
+      await fetch("/api/restaurant", {
+        method: "PUT",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify(resForm),
+      });
+      await onRefresh();
+    } finally {
+      setSaving(false);
+    }
+  }
+
+  // ---- Categories ----
+  async function saveCategory() {
+    setSaving(true);
+    try {
+      if (editingCat) {
+        await fetch(`/api/categories/${editingCat.id}`, {
+          method: "PUT",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({ name: catForm.name, icon: catForm.icon, sortOrder: editingCat.sortOrder }),
+        });
+        setEditingCat(null);
+      } else {
+        await fetch("/api/categories", {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({ name: catForm.name, icon: catForm.icon, sortOrder: categories.length }),
+        });
+      }
+      setCatForm({ name: "", icon: "🍽️" });
+      await onRefresh();
+    } finally {
+      setSaving(false);
+    }
+  }
+
+  async function deleteCategory(id: number) {
+    if (!confirm("Delete this category and all its items?")) return;
+    setDeleting(id);
+    try {
+      await fetch(`/api/categories/${id}`, { method: "DELETE" });
+      await onRefresh();
+    } finally {
+      setDeleting(null);
+    }
+  }
+
+  function startEditCat(cat: Category) {
+    setEditingCat(cat);
+    setCatForm({ name: cat.name, icon: cat.icon });
+  }
+
+  // ---- Menu Items ----
+  async function saveItem() {
+    setSaving(true);
+    try {
+      if (editingItem) {
+        await fetch(`/api/menu-items/${editingItem.id}`, {
+          method: "PUT",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({
+            categoryId: Number(itemForm.categoryId),
+            name: itemForm.name,
+            description: itemForm.description || null,
+            price: itemForm.price || null,
+            imageUrl: itemForm.imageUrl || null,
+            available: itemForm.available,
+            sortOrder: editingItem.sortOrder,
+          }),
+        });
+        setEditingItem(null);
+      } else {
+        await fetch("/api/menu-items", {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({
+            categoryId: Number(itemForm.categoryId),
+            name: itemForm.name,
+            description: itemForm.description || null,
+            price: itemForm.price || null,
+            imageUrl: itemForm.imageUrl || null,
+            available: itemForm.available,
+            sortOrder: menuItems.length,
+          }),
+        });
+      }
+      setItemForm({
+        categoryId: categories[0]?.id ?? 0,
+        name: "",
+        description: "",
+        price: "",
+        imageUrl: "",
+        available: true,
+      });
+      await onRefresh();
+    } finally {
+      setSaving(false);
+    }
+  }
+
+  async function deleteItem(id: number) {
+    if (!confirm("Delete this menu item?")) return;
+    setDeleting(id);
+    try {
+      await fetch(`/api/menu-items/${id}`, { method: "DELETE" });
+      await onRefresh();
+    } finally {
+      setDeleting(null);
+    }
+  }
+
+  /**
+   * Reads the uploaded photo, downscales it (max 900px) and re-encodes as
+   * JPEG base64 so it can be stored directly in the database and loads
+   * instantly on the menu page.
+   */
+  function handleImageUpload(e: React.ChangeEvent<HTMLInputElement>) {
+    const file = e.target.files?.[0];
+    e.target.value = "";
+    if (!file) return;
+    const reader = new FileReader();
+    reader.onload = () => {
+      const img = new Image();
+      img.onload = () => {
+        const MAX = 900;
+        const scale = Math.min(1, MAX / Math.max(img.width, img.height));
+        const canvas = document.createElement("canvas");
+        canvas.width = Math.max(1, Math.round(img.width * scale));
+        canvas.height = Math.max(1, Math.round(img.height * scale));
+        const ctx = canvas.getContext("2d");
+        if (!ctx) return;
+        ctx.fillStyle = "#ffffff";
+        ctx.fillRect(0, 0, canvas.width, canvas.height);
+        ctx.drawImage(img, 0, 0, canvas.width, canvas.height);
+        setItemForm((f) => ({ ...f, imageUrl: canvas.toDataURL("image/jpeg", 0.85) }));
+      };
+      img.src = reader.result as string;
+    };
+    reader.readAsDataURL(file);
+  }
+
+  function startEditItem(item: MenuItem) {
+    setEditingItem(item);
+    setItemForm({
+      categoryId: item.categoryId,
+      name: item.name,
+      description: item.description ?? "",
+      price: item.price ?? "",
+      imageUrl: item.imageUrl ?? "",
+      available: item.available,
+    });
+  }
+
+  const inputClass = "w-full border border-gray-200 rounded-xl px-4 py-2.5 text-sm focus:outline-none focus:ring-2 focus:ring-amber-300 bg-white";
+  const labelClass = "block text-xs font-semibold text-gray-500 mb-1";
+  const btnPrimary = "px-5 py-2.5 rounded-xl bg-amber-500 hover:bg-amber-600 text-white font-semibold text-sm transition-all disabled:opacity-50";
+  const btnSecondary = "px-4 py-2 rounded-xl border border-gray-200 text-gray-600 hover:bg-gray-50 text-sm transition-all";
+
+  return (
+    <div className="fixed inset-0 z-50 flex items-end sm:items-center justify-center" style={{ background: "rgba(0,0,0,0.5)" }}>
+      <div
+        className="w-full sm:max-w-xl bg-white rounded-t-3xl sm:rounded-3xl shadow-2xl flex flex-col"
+        style={{ maxHeight: "90vh" }}
+        onClick={(e) => e.stopPropagation()}
+      >
+        {/* Header */}
+        <div className="flex items-center justify-between px-6 pt-5 pb-4 border-b border-gray-100">
+          <h2 className="text-lg font-bold text-gray-900">Manage Menu</h2>
+          <button onClick={onClose} className="w-9 h-9 rounded-full bg-gray-100 hover:bg-gray-200 flex items-center justify-center transition-all">
+            <svg className="w-4 h-4 text-gray-600" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+              <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2.5} d="M6 18L18 6M6 6l12 12" />
+            </svg>
+          </button>
+        </div>
+
+        {/* Tabs */}
+        <div className="flex border-b border-gray-100">
+          {(["restaurant", "categories", "items"] as Tab[]).map((t) => (
+            <button
+              key={t}
+              onClick={() => setTab(t)}
+              className="flex-1 py-3 text-sm font-semibold capitalize transition-all"
+              style={tab === t ? { color: "#b45309", borderBottom: "2px solid #b45309" } : { color: "#9ca3af" }}
+            >
+              {t === "restaurant" ? "Info" : t === "categories" ? "Categories" : "Items"}
+            </button>
+          ))}
+        </div>
+
+        {/* Content */}
+        <div className="flex-1 overflow-y-auto px-6 py-5 space-y-5">
+
+          {/* ---- Restaurant Info Tab ---- */}
+          {tab === "restaurant" && (
+            <div className="space-y-4">
+              <div>
+                <label className={labelClass}>Restaurant Name</label>
+                <input className={inputClass} value={resForm.name} onChange={(e) => setResForm({ ...resForm, name: e.target.value })} placeholder="Restaurant name" />
+              </div>
+              <div>
+                <label className={labelClass}>Subtitle / Description</label>
+                <input className={inputClass} value={resForm.subtitle} onChange={(e) => setResForm({ ...resForm, subtitle: e.target.value })} placeholder="Location or tagline" />
+              </div>
+              <div>
+                <label className={labelClass}>Phone</label>
+                <input className={inputClass} value={resForm.phone} onChange={(e) => setResForm({ ...resForm, phone: e.target.value })} placeholder="085 911 129" />
+              </div>
+              <div>
+                <label className={labelClass}>Telegram URL</label>
+                <input className={inputClass} value={resForm.telegramUrl} onChange={(e) => setResForm({ ...resForm, telegramUrl: e.target.value })} placeholder="https://t.me/username" />
+              </div>
+              <div>
+                <label className={labelClass}>Location URL (Google Maps)</label>
+                <input className={inputClass} value={resForm.locationUrl} onChange={(e) => setResForm({ ...resForm, locationUrl: e.target.value })} placeholder="https://maps.google.com/..." />
+              </div>
+              <div>
+                <label className={labelClass}>WiFi Password</label>
+                <input className={inputClass} value={resForm.wifiPassword} onChange={(e) => setResForm({ ...resForm, wifiPassword: e.target.value })} placeholder="wifi password" />
+              </div>
+              <button className={btnPrimary} disabled={saving} onClick={saveRestaurantInfo}>
+                {saving ? "Saving…" : "Save Info"}
+              </button>
+            </div>
+          )}
+
+          {/* ---- Categories Tab ---- */}
+          {tab === "categories" && (
+            <div className="space-y-5">
+              {/* Form */}
+              <div className="bg-gray-50 rounded-2xl p-4 space-y-3">
+                <h3 className="text-sm font-bold text-gray-700">{editingCat ? "Edit Category" : "Add Category"}</h3>
+                <div>
+                  <label className={labelClass}>Name</label>
+                  <input className={inputClass} value={catForm.name} onChange={(e) => setCatForm({ ...catForm, name: e.target.value })} placeholder="e.g. Food, Drink" />
+                </div>
+                <div>
+                  <label className={labelClass}>Icon</label>
+                  <div className="flex flex-wrap gap-2">
+                    {ICON_OPTIONS.map((icon) => (
+                      <button
+                        key={icon}
+                        onClick={() => setCatForm({ ...catForm, icon })}
+                        className="w-9 h-9 rounded-xl text-xl flex items-center justify-center transition-all"
+                        style={catForm.icon === icon ? { background: "#fef3c7", border: "2px solid #f59e0b" } : { background: "#f3f4f6" }}
+                      >
+                        {icon}
+                      </button>
+                    ))}
+                  </div>
+                </div>
+                <div className="flex gap-2">
+                  <button className={btnPrimary} disabled={saving || !catForm.name.trim()} onClick={saveCategory}>
+                    {saving ? "Saving…" : editingCat ? "Update" : "Add Category"}
+                  </button>
+                  {editingCat && (
+                    <button className={btnSecondary} onClick={() => { setEditingCat(null); setCatForm({ name: "", icon: "🍽️" }); }}>
+                      Cancel
+                    </button>
+                  )}
+                </div>
+              </div>
+
+              {/* List */}
+              <div className="space-y-2">
+                {categories.map((cat) => (
+                  <div key={cat.id} className="flex items-center gap-3 bg-white border border-gray-100 rounded-2xl px-4 py-3">
+                    <span className="text-2xl">{cat.icon}</span>
+                    <span className="flex-1 font-semibold text-gray-800">{cat.name}</span>
+                    <span className="text-xs text-gray-400">{menuItems.filter((i) => i.categoryId === cat.id).length} items</span>
+                    <button onClick={() => startEditCat(cat)} className="p-1.5 rounded-lg hover:bg-amber-50 text-amber-600 transition-all">
+                      <svg className="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                        <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M11 5H6a2 2 0 00-2 2v11a2 2 0 002 2h11a2 2 0 002-2v-5m-1.414-9.414a2 2 0 112.828 2.828L11.828 15H9v-2.828l8.586-8.586z" />
+                      </svg>
+                    </button>
+                    <button
+                      onClick={() => deleteCategory(cat.id)}
+                      disabled={deleting === cat.id}
+                      className="p-1.5 rounded-lg hover:bg-red-50 text-red-400 transition-all disabled:opacity-50"
+                    >
+                      <svg className="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                        <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M19 7l-.867 12.142A2 2 0 0116.138 21H7.862a2 2 0 01-1.995-1.858L5 7m5 4v6m4-6v6m1-10V4a1 1 0 00-1-1h-4a1 1 0 00-1 1v3M4 7h16" />
+                      </svg>
+                    </button>
+                  </div>
+                ))}
+              </div>
+            </div>
+          )}
+
+          {/* ---- Items Tab ---- */}
+          {tab === "items" && (
+            <div className="space-y-5">
+              {/* Form */}
+              <div className="bg-gray-50 rounded-2xl p-4 space-y-3">
+                <h3 className="text-sm font-bold text-gray-700">{editingItem ? "Edit Item" : "Add Item"}</h3>
+                <div>
+                  <label className={labelClass}>Category</label>
+                  <select
+                    className={inputClass}
+                    value={itemForm.categoryId}
+                    onChange={(e) => setItemForm({ ...itemForm, categoryId: Number(e.target.value) })}
+                  >
+                    {categories.map((cat) => (
+                      <option key={cat.id} value={cat.id}>{cat.icon} {cat.name}</option>
+                    ))}
+                  </select>
+                </div>
+                <div>
+                  <label className={labelClass}>Item Name</label>
+                  <input
+                    className={inputClass}
+                    value={itemForm.name}
+                    onChange={(e) => setItemForm({ ...itemForm, name: e.target.value })}
+                    placeholder="e.g. មឹកបំពងចំហ្យូប"
+                  />
+                </div>
+                <div>
+                  <label className={labelClass}>Description (optional)</label>
+                  <input
+                    className={inputClass}
+                    value={itemForm.description}
+                    onChange={(e) => setItemForm({ ...itemForm, description: e.target.value })}
+                    placeholder="Short description"
+                  />
+                </div>
+                <div>
+                  <label className={labelClass}>Price (optional)</label>
+                  <input
+                    className={inputClass}
+                    value={itemForm.price}
+                    onChange={(e) => setItemForm({ ...itemForm, price: e.target.value })}
+                    placeholder="e.g. $5 or ៥០០០រ"
+                  />
+                </div>
+                <div>
+                  <label className={labelClass}>Image (upload or paste URL)</label>
+                  <label className="flex items-center justify-center gap-2 w-full border border-dashed border-amber-300 bg-amber-50/50 hover:bg-amber-50 text-amber-800 rounded-xl px-4 py-3 text-sm font-semibold cursor-pointer transition-all">
+                    <svg className="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                      <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M4 16v2a2 2 0 002 2h12a2 2 0 002-2v-2M12 12V4m0 0L8 8m4-4l4 4" />
+                    </svg>
+                    Upload photo (saved as base64)
+                    <input type="file" accept="image/*" className="hidden" onChange={handleImageUpload} />
+                  </label>
+                  <input
+                    className={`${inputClass} mt-2`}
+                    value={itemForm.imageUrl.startsWith("data:") ? "" : itemForm.imageUrl}
+                    onChange={(e) => setItemForm({ ...itemForm, imageUrl: e.target.value })}
+                    placeholder="…or paste image URL https://..."
+                  />
+                  {itemForm.imageUrl && (
+                    <div className="mt-2 flex items-center gap-3">
+                      <div className="w-16 h-16 rounded-xl overflow-hidden border border-gray-200 bg-white flex items-center justify-center">
+                        {/* eslint-disable-next-line @next/next/no-img-element */}
+                        <img src={itemForm.imageUrl} alt="preview" className="w-full h-full object-contain" />
+                      </div>
+                      <button type="button" onClick={() => setItemForm({ ...itemForm, imageUrl: "" })} className="text-xs text-red-500 hover:text-red-700 font-semibold">
+                        Remove image
+                      </button>
+                      {itemForm.imageUrl.startsWith("data:") && (
+                        <span className="text-xs text-green-600 font-medium">Embedded · ~{Math.round(itemForm.imageUrl.length / 1024)} KB</span>
+                      )}
+                    </div>
+                  )}
+                </div>
+                <div className="flex items-center gap-2">
+                  <input
+                    type="checkbox"
+                    id="available"
+                    checked={itemForm.available}
+                    onChange={(e) => setItemForm({ ...itemForm, available: e.target.checked })}
+                    className="w-4 h-4 accent-amber-500"
+                  />
+                  <label htmlFor="available" className="text-sm text-gray-700 font-medium">Available</label>
+                </div>
+                <div className="flex gap-2">
+                  <button className={btnPrimary} disabled={saving || !itemForm.name.trim()} onClick={saveItem}>
+                    {saving ? "Saving…" : editingItem ? "Update Item" : "Add Item"}
+                  </button>
+                  {editingItem && (
+                    <button className={btnSecondary} onClick={() => {
+                      setEditingItem(null);
+                      setItemForm({ categoryId: categories[0]?.id ?? 0, name: "", description: "", price: "", imageUrl: "", available: true });
+                    }}>
+                      Cancel
+                    </button>
+                  )}
+                </div>
+              </div>
+
+              {/* Items List */}
+              <div className="space-y-2">
+                {categories.map((cat) => {
+                  const catItems = menuItems.filter((i) => i.categoryId === cat.id);
+                  if (catItems.length === 0) return null;
+                  return (
+                    <div key={cat.id}>
+                      <p className="text-xs font-bold text-gray-400 uppercase tracking-widest mb-2 mt-3">{cat.icon} {cat.name}</p>
+                      {catItems.map((item) => (
+                        <div key={item.id} className="flex items-center gap-3 bg-white border border-gray-100 rounded-2xl px-3 py-3 mb-2">
+                          {item.imageUrl ? (
+                            // eslint-disable-next-line @next/next/no-img-element
+                            <img src={item.imageUrl} alt={item.name} className="w-10 h-10 rounded-xl object-cover flex-shrink-0" />
+                          ) : (
+                            <div className="w-10 h-10 rounded-xl bg-gray-100 flex items-center justify-center text-xl flex-shrink-0">{cat.icon}</div>
+                          )}
+                          <div className="flex-1 min-w-0">
+                            <p className="font-semibold text-gray-800 text-sm truncate" style={{ fontFamily: "'Noto Sans Khmer', sans-serif" }}>{item.name}</p>
+                            {item.price && <p className="text-amber-600 text-xs font-bold">{item.price}</p>}
+                            {!item.available && <span className="text-xs text-red-400">Unavailable</span>}
+                          </div>
+                          <button onClick={() => startEditItem(item)} className="p-1.5 rounded-lg hover:bg-amber-50 text-amber-600 transition-all flex-shrink-0">
+                            <svg className="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                              <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M11 5H6a2 2 0 00-2 2v11a2 2 0 002 2h11a2 2 0 002-2v-5m-1.414-9.414a2 2 0 112.828 2.828L11.828 15H9v-2.828l8.586-8.586z" />
+                            </svg>
+                          </button>
+                          <button
+                            onClick={() => deleteItem(item.id)}
+                            disabled={deleting === item.id}
+                            className="p-1.5 rounded-lg hover:bg-red-50 text-red-400 transition-all disabled:opacity-50 flex-shrink-0"
+                          >
+                            <svg className="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                              <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M19 7l-.867 12.142A2 2 0 0116.138 21H7.862a2 2 0 01-1.995-1.858L5 7m5 4v6m4-6v6m1-10V4a1 1 0 00-1-1h-4a1 1 0 00-1 1v3M4 7h16" />
+                            </svg>
+                          </button>
+                        </div>
+                      ))}
+                    </div>
+                  );
+                })}
+              </div>
+            </div>
+          )}
+        </div>
+      </div>
+    </div>
+  );
+}
