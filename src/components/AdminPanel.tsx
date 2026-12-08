@@ -4,6 +4,7 @@ import { useState, useEffect } from "react";
 import type { RestaurantInfo, Category, MenuItem } from "@/types/menu";
 import LogoutButton from "@/components/LogoutButton";
 import BulkItemImport from "@/components/BulkItemImport";
+import SortableItems from "@/components/SortableItems";
 
 interface Props {
   info: RestaurantInfo | null;
@@ -175,6 +176,21 @@ export default function AdminPanel({ info, categories, menuItems, onClose, onRef
         price: "",
         imageUrl: "",
         available: true,
+      });
+      await onRefresh();
+    } finally {
+      setSaving(false);
+    }
+  }
+
+  /** Persists the drag order for one category. */
+  async function reorderItems(ids: number[]) {
+    setSaving(true);
+    try {
+      await fetch("/api/menu-items/reorder", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ order: ids }),
       });
       await onRefresh();
     } finally {
@@ -580,43 +596,29 @@ export default function AdminPanel({ info, categories, menuItems, onClose, onRef
                 </div>
               </div>
 
-              {/* Items List */}
+              {/* Items List — drag the grip to set the order */}
               <div className="space-y-2">
                 {categories.map((cat) => {
                   const catItems = menuItems.filter((i) => i.categoryId === cat.id);
                   if (catItems.length === 0) return null;
                   return (
                     <div key={cat.id}>
-                      <p className="text-xs font-bold text-gray-400 uppercase tracking-widest mb-2 mt-3">{cat.icon} {cat.name}</p>
-                      {catItems.map((item) => (
-                        <div key={item.id} className="flex items-center gap-3 bg-white border border-gray-100 rounded-2xl px-3 py-3 mb-2">
-                          {item.imageUrl ? (
-                            // eslint-disable-next-line @next/next/no-img-element
-                            <img src={item.imageUrl} alt={item.name} className="w-10 h-10 rounded-xl object-cover flex-shrink-0" />
-                          ) : (
-                            <div className="w-10 h-10 rounded-xl bg-gray-100 flex items-center justify-center text-xl flex-shrink-0">{cat.icon}</div>
-                          )}
-                          <div className="flex-1 min-w-0">
-                            <p className="font-semibold text-gray-800 text-sm truncate" style={{ fontFamily: "'Noto Sans Khmer', sans-serif" }}>{item.name}</p>
-                            {item.price && <p className="text-amber-600 text-xs font-bold">{item.price}</p>}
-                            {!item.available && <span className="text-xs text-red-400">Unavailable</span>}
-                          </div>
-                          <button onClick={() => startEditItem(item)} className="p-1.5 rounded-lg hover:bg-amber-50 text-amber-600 transition-all flex-shrink-0">
-                            <svg className="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                              <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M11 5H6a2 2 0 00-2 2v11a2 2 0 002 2h11a2 2 0 002-2v-5m-1.414-9.414a2 2 0 112.828 2.828L11.828 15H9v-2.828l8.586-8.586z" />
-                            </svg>
-                          </button>
-                          <button
-                            onClick={() => deleteItem(item.id)}
-                            disabled={deleting === item.id}
-                            className="p-1.5 rounded-lg hover:bg-red-50 text-red-400 transition-all disabled:opacity-50 flex-shrink-0"
-                          >
-                            <svg className="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                              <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M19 7l-.867 12.142A2 2 0 0116.138 21H7.862a2 2 0 01-1.995-1.858L5 7m5 4v6m4-6v6m1-10V4a1 1 0 00-1-1h-4a1 1 0 00-1 1v3M4 7h16" />
-                            </svg>
-                          </button>
-                        </div>
-                      ))}
+                      <div className="flex items-baseline justify-between mt-3 mb-2">
+                        <p className="text-xs font-bold text-gray-400 uppercase tracking-widest">
+                          {cat.icon} {cat.name}
+                        </p>
+                        {catItems.length > 1 && (
+                          <span className="text-[11px] text-gray-400">drag ⠿ to reorder</span>
+                        )}
+                      </div>
+                      <SortableItems
+                        items={catItems}
+                        icon={cat.icon}
+                        deletingId={deleting}
+                        onReorder={reorderItems}
+                        onEdit={startEditItem}
+                        onDelete={deleteItem}
+                      />
                     </div>
                   );
                 })}
