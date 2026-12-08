@@ -27,6 +27,8 @@ export interface MenuItem {
   price: string | null;
   imageUrl: string | null;
   available: boolean;
+  /** hidden from customers, staff can still put it on a bill */
+  hidden: boolean;
   sortOrder: number;
   createdAt: string | null;
 }

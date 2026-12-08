@@ -37,6 +37,7 @@ create table if not exists menu_items (
   price text,
   image_url text,
   available boolean not null default true,
+  hidden boolean not null default false,
   sort_order integer not null default 0,
   created_at timestamp default now()
 );`;
@@ -91,6 +92,10 @@ begin
   if exists (select 1 from information_schema.tables where table_schema = 'public' and table_name = 'restaurant_info') then
     alter table restaurant_info add column if not exists logo_url text;
     alter table restaurant_info add column if not exists footer_note text;
+  end if;
+
+  if exists (select 1 from information_schema.tables where table_schema = 'public' and table_name = 'menu_items') then
+    alter table menu_items add column if not exists hidden boolean not null default false;
   end if;
 end $$;
 `;

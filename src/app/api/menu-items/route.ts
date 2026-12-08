@@ -1,13 +1,15 @@
 import { NextResponse } from "next/server";
-import { adminDenied } from "@/lib/admin";
+import { adminDenied, isAdmin } from "@/lib/admin";
 
 import { getDb } from "@/db";
 import { menuItems } from "@/db/schema";
 import { getMenuItems } from "@/lib/store";
 
-export async function GET() {
+export async function GET(req: Request) {
   try {
-    return NextResponse.json(await getMenuItems());
+    const items = await getMenuItems();
+    // Hidden dishes are staff-only: they never reach a customer's screen.
+    return NextResponse.json(isAdmin(req) ? items : items.filter((item) => !item.hidden));
   } catch (error) {
     console.error(error);
     return NextResponse.json({ error: "Failed to fetch menu items" }, { status: 500 });
@@ -27,6 +29,7 @@ export async function POST(req: Request) {
       price: body.price ?? null,
       imageUrl: body.imageUrl ?? null,
       available: body.available ?? true,
+      hidden: body.hidden ?? false,
       sortOrder: body.sortOrder ?? 0,
     }).returning();
     return NextResponse.json(created[0]);

@@ -133,6 +133,34 @@ category with the pencil button instead.
 Behind it: `POST /api/menu-items/reorder` with `{ "order": [31, 14, 22] }`
 (menu item ids in display order, for one category).
 
+### Staff-only dishes (hidden items)
+
+Some things are sold but should not be printed on the customer menu — staff
+meals, a bottle the kitchen keeps behind the bar, an off-menu special.
+
+- In **Admin → Menu → Items**, tick **“Staff only — hidden from customers”** when
+  adding or editing a dish. It stays in its category, marked `staff only` in the
+  editor list.
+- Customers never see it: `/api/menu-items` leaves hidden dishes out unless the
+  request carries the admin cookie, so it is absent from the menu page, the
+  ordering page and the full-menu list below. (Sold-out dishes are different —
+  those still show, struck through.)
+- Staff still get it on a bill: on the board, **Add dish** shows an
+  **🙈 Staff only** chip beside the categories with every hidden dish, and the
+  *Add a dish* dropdown in **Modify** tags them `· staff only`. It works the same
+  before or after charging, so a hidden dish can go on the bill right before you
+  press **Charge**.
+- Hiding is just a flag: untick it and the dish is back on the customer menu in
+  the same position.
+
+### Full menu on the customer page
+
+Under the category tabs, the ordering page (`/t/<table-token>`) shows a
+**Full menu** section: every category, in the order set in *Categories*, with
+every dish in the order set by dragging, name against price. Hidden dishes are
+excluded, sold-out dishes are struck through. It is the "show me everything"
+view for guests who would rather scroll than tap through tabs.
+
 The endpoint behind it is `POST /api/menu-items/bulk` (admin cookie required):
 `{ "categoryId": 4, "items": [{ "name": "Tiger", "price": "5000" }] }` →
 `{ "created": 55, "skipped": [{ "name": "Tiger", "reason": "duplicate" }] }`.
