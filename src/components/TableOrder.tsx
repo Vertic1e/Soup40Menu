@@ -337,54 +337,6 @@ export default function TableOrder({
         </section>
       )}
 
-      {/* Everything on the menu, grouped by category, in the staff-set order */}
-      {items.length > 0 && (
-        <section className="px-4 mt-8 max-w-2xl mx-auto">
-          <h2 className="text-sm font-bold text-gray-500 uppercase tracking-wide mb-3">Full menu</h2>
-          <div className="space-y-3">
-            {categories.map((category) => {
-              const list = items.filter((item) => item.categoryId === category.id);
-              if (list.length === 0) return null;
-              return (
-                <div key={category.id} className="bg-white rounded-2xl px-4 py-3 shadow-sm">
-                  <p className="text-[11px] font-black uppercase tracking-wider text-amber-700 mb-2">
-                    {category.icon} {category.name}
-                  </p>
-                  <ul className="divide-y divide-gray-50">
-                    {list.map((item) => {
-                      const cents = parsePriceToCents(item.price, rate);
-                      return (
-                        <li key={item.id} className="flex items-baseline justify-between gap-3 py-1.5">
-                          <span
-                            className={`text-sm leading-snug ${
-                              item.available ? "text-gray-800" : "text-gray-400 line-through"
-                            }`}
-                            style={{ fontFamily: "'Noto Sans Khmer', sans-serif" }}
-                          >
-                            {item.name}
-                            {!item.available && <span className="ml-1.5 text-[10px] font-bold text-gray-400">sold out</span>}
-                          </span>
-                          <span className="shrink-0 text-xs font-semibold text-gray-500 whitespace-nowrap">
-                            {cents > 0 ? (
-                              <>
-                                {formatUsd(cents)}
-                                <span className="text-gray-400 font-normal"> · {formatKhr(cents, rate)}</span>
-                              </>
-                            ) : (
-                              "—"
-                            )}
-                          </span>
-                        </li>
-                      );
-                    })}
-                  </ul>
-                </div>
-              );
-            })}
-          </div>
-        </section>
-      )}
-
       <RestaurantFooter info={restaurant} />
 
       {/* Cart bar */}
