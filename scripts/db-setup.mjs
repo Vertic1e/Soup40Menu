@@ -32,8 +32,13 @@ create table if not exists restaurant_info (
   telegram_url text,
   location_url text,
   wifi_password text,
+  logo_url text,
+  footer_note text,
   updated_at timestamp default now()
 );
+
+alter table restaurant_info add column if not exists logo_url text;
+alter table restaurant_info add column if not exists footer_note text;
 
 create table if not exists categories (
   id serial primary key,

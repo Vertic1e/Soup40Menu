@@ -89,37 +89,60 @@ Changes save to Postgres and appear on every phone instantly.
 Sessions last 180 days per device; log out by clearing site data, or hit
 `DELETE /api/admin/login`.
 
-## Self-ordering (tables, QR, receipts)
+## Self-ordering (one bill per table)
 
-Customers scan the QR code stuck on their table, tap dishes, and the order lands
-on the staff board. Works on any phone, no app.
+Each table has its own QR code. Everything ordered at that table — by the
+customer, by several phones, or added by staff — lands on **one open bill**
+(the "order ticket"). When the guests ask for the bill, staff press **Charge**
+once: the whole bill prints and the table is cleared for the next customer.
 
-### For the customer
+### Customer view (`/t/<table-token>`)
 
-1. Scans the table's QR → `https://your-site.vercel.app/t/<table-code>`
-2. Taps dishes to add them, reviews the order (`$` and `៛` shown side by side),
-   adds a note for the kitchen, taps **Place order**.
-3. Sees **My orders** with live status: Received → Served → Paid.
+- **Logo, name and subtitle** at the top (logo uploads are in the admin panel).
+- Category tabs and dish cards; a dish switched off by staff shows **Sold out**
+  and cannot be ordered.
+- Tapping dishes builds a cart; **Add to bill** appends to the table's open bill.
+- **Your bill** lists everything ordered at the table so far, with the total in
+  `$` and `៛`, and asks staff to charge it when they are done.
+- **Footer** shows the WiFi password, phone, directions, Telegram and any free
+  text (opening hours, address, thank-you note).
 
-Their cart and orders are tied to a cookie on that phone, so a reload or a
-closed tab does not lose anything, and other tables never see their order.
+### Staff board (`/admin`)
 
-### For the staff (on a phone or tablet)
+- One card per open bill: table number, bill number, every line, total, and the
+  kitchen note.
+- **Charge** — Dollars or Riel, cash received, change in both currencies →
+  prints the full bill and frees the table.
+- **+ Add dish** — staff can order for a table (a customer who prefers to point,
+  or a walk-in). Tables with no open bill are listed as **Free tables** so a bill
+  can be started from the counter.
+- **Modify** — change quantities, remove lines (with confirmation).
+- **Served** — marks the food as delivered without closing the bill.
+- **Cancel** — clears the table without payment (with confirmation).
+- **Sold out** — a switch list of every dish; turning one off hides it from
+  ordering instantly, in both the menu and the ordering page.
+- **Tables** — QR codes, add/delete tables, printable table cards.
 
-- **Orders board** — `⚙️ → Orders` or `/admin`:
-  - live (refreshes every 5 s), grouped by table
-  - today's takings, open orders and active tables at the top
-  - **Mark served**, **Charge**, **Modify**, **Cancel**
-- **Charge** — pick Dollars or Riel, type the cash received (or tap a note
-  preset / *Exact*), see the change in both currencies, confirm. A receipt opens
-  automatically.
-- **Modify** — add a dish, change quantities, remove a line. Removing or
-  cancelling always asks for confirmation first, and closed orders are locked.
-- **Receipt** — `/admin/receipt/<id>`: 80 mm thermal-friendly layout with every
-  line, the total in USD **and** KHR, cash received, change and the rate used.
-  Prints from the phone's browser or a Bluetooth thermal printer.
-- **Tables & QR** — `/admin/tables`: every table with its own QR code, add or
-  delete tables, and **Print** to produce a sheet of table cards.
+### Receipts
+
+`/admin/receipt/<bill>`: 80 mm thermal layout showing the whole bill, the total
+in USD **and** KHR, the rate used, cash received and change. It opens
+automatically after charging.
+
+### Branding the customer view
+
+In **⚙️ → Info**:
+
+| Field | Where it appears |
+| --- | --- |
+| **Logo** | top of the customer page (and above the footer) and on the menu |
+| **Restaurant Name / Subtitle** | under the logo |
+| **WiFi Password** | footer card |
+| **Phone / Directions / Telegram** | footer buttons |
+| **Footer text** | free text at the very bottom (hours, address, thanks) |
+
+The logo is uploaded as an image, downscaled to 400 px and stored inline, so
+there is no file storage to manage.
 
 ### Currency
 
@@ -134,16 +157,16 @@ Change it in Vercel and redeploy; older receipts keep the rate they were issued
 with. Menu prices written as `$3.50`, `3.50`, `15,000៛` or `4000` are all
 understood (bare numbers of 1000+ are treated as riel).
 
-### How orders are stored
+### How bills are stored
 
 | Table | What it keeps |
 | --- | --- |
 | `restaurant_tables` | table number + the secret code in its QR |
-| `orders` | table, status, total (USD cents), rate, payment details |
+| `orders` | one row per **bill**: table, status, total (USD cents), rate, payment |
 | `order_items` | name and price **copied at order time**, so editing the menu later never rewrites history |
 
-The order tables are created automatically the first time the app needs them, so
-deployments that already had a menu upgrade themselves.
+A bill is open while its status is `open` or `served`; charging it sets `paid`
+and the next order at that table opens a fresh bill.
 
 ## Troubleshooting
 
@@ -158,6 +181,8 @@ deployments that already had a menu upgrade themselves.
 | “Ordering is not set up yet” on a table QR | No `DATABASE_URL` connected — orders need Postgres. |
 | Table QR shows 404 | The table was deleted. Re-print it from `/admin/tables`. |
 | Order prices look wrong | A menu price like `3.5` means $3.50; write `3,500៛` for riel. |
+| A dish disappears from the customer page | It is switched off in **Sold out** or its category was deleted. |
+| Guests from two phones share a bill | Correct — one bill per table until it is charged. |
 
 ## Local development
 

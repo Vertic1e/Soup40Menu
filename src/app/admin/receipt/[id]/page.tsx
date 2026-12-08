@@ -62,7 +62,7 @@ export default async function ReceiptPage({ params }: { params: Promise<{ id: st
 
         <div className="flex justify-between text-[12px]">
           <span className="font-bold">Table {order.tableNumber}</span>
-          <span>Order #{order.id}</span>
+          <span>Bill #{order.id}</span>
         </div>
         <p className="text-[11px] text-gray-500 mt-0.5">
           {when.toLocaleString("en-GB", {

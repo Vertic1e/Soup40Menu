@@ -45,3 +45,29 @@ export async function DELETE(req: Request, { params }: { params: Promise<{ id: s
     return NextResponse.json({ error: "Failed to delete menu item" }, { status: 500 });
   }
 }
+
+/** Quick toggle used by the staff "sold out" list. */
+export async function PATCH(req: Request, { params }: { params: Promise<{ id: string }> }) {
+  const denied = adminDenied(req);
+  if (denied) return denied;
+
+  const { id } = await params;
+  const body = (await req.json().catch(() => ({}))) as { available?: boolean };
+
+  if (typeof body.available !== "boolean") {
+    return NextResponse.json({ error: "available must be true or false" }, { status: 400 });
+  }
+
+  try {
+    const [updated] = await getDb()
+      .update(menuItems)
+      .set({ available: body.available })
+      .where(eq(menuItems.id, parseInt(id)))
+      .returning();
+    if (!updated) return NextResponse.json({ error: "Not found" }, { status: 404 });
+    return NextResponse.json(updated);
+  } catch (error) {
+    console.error(error);
+    return NextResponse.json({ error: "Failed to update availability" }, { status: 500 });
+  }
+}

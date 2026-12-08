@@ -1,12 +1,13 @@
 "use client";
 
 import { useCallback, useEffect, useMemo, useState } from "react";
-import type { MenuItem } from "@/types/menu";
-import { changeCents, formatKhr, formatUsd, khrToUsdCents, usdCentsToKhr } from "@/lib/money";
+import type { Category, MenuItem } from "@/types/menu";
+import { changeCents, formatKhr, formatUsd, khrToUsdCents, parsePriceToCents, usdCentsToKhr } from "@/lib/money";
 
 type OrderItem = { id: number; name: string; quantity: number; unitPriceCents: number; note: string | null };
 type Order = {
   id: number;
+  tableId: number;
   tableNumber: string;
   status: "open" | "served" | "paid" | "cancelled";
   totalCents: number;
@@ -17,21 +18,14 @@ type Order = {
   note: string | null;
   items: OrderItem[];
 };
+type Table = { id: number; number: string; token: string; sortOrder: number };
 type Summary = { paidToday: number; open: number; activeTables: number };
 
 const TABS = [
-  { id: "active", label: "Active" },
-  { id: "served", label: "Served" },
+  { id: "active", label: "Open bills" },
   { id: "paid", label: "Paid" },
   { id: "all", label: "All" },
 ] as const;
-
-const STATUS_STYLE: Record<Order["status"], string> = {
-  open: "bg-amber-100 text-amber-800",
-  served: "bg-emerald-100 text-emerald-800",
-  paid: "bg-gray-200 text-gray-700",
-  cancelled: "bg-red-100 text-red-700",
-};
 
 function timeOf(iso: string | null): string {
   if (!iso) return "";
@@ -41,13 +35,17 @@ function timeOf(iso: string | null): string {
 export default function AdminOrders({ rate }: { rate: number }) {
   const [tab, setTab] = useState<(typeof TABS)[number]["id"]>("active");
   const [orders, setOrders] = useState<Order[]>([]);
-  const [summary, setSummary] = useState<Summary>({ paidToday: 0, open: 0, activeTables: 0 });
+  const [tables, setTables] = useState<Table[]>([]);
   const [menuItems, setMenuItems] = useState<MenuItem[]>([]);
+  const [categories, setCategories] = useState<Category[]>([]);
+  const [summary, setSummary] = useState<Summary>({ paidToday: 0, open: 0, activeTables: 0 });
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
 
   const [payOrder, setPayOrder] = useState<Order | null>(null);
   const [editOrder, setEditOrder] = useState<Order | null>(null);
+  const [addToTable, setAddToTable] = useState<{ id: number; number: string } | null>(null);
+  const [soldOutOpen, setSoldOutOpen] = useState(false);
   const [confirmAction, setConfirmAction] = useState<{ title: string; body: string; run: () => Promise<void> } | null>(null);
   const [busy, setBusy] = useState(false);
 
@@ -63,37 +61,46 @@ export default function AdminOrders({ rate }: { rate: number }) {
       if (data.summary) setSummary(data.summary);
       setError(null);
     } catch {
-      setError("Could not load orders — retrying…");
+      setError("Could not load the board — retrying…");
     } finally {
       setLoading(false);
     }
   }, [tab]);
+
+  const loadTables = useCallback(async () => {
+    const res = await fetch("/api/tables", { cache: "no-store" });
+    const data = await res.json().catch(() => ({ tables: [] }));
+    setTables(data.tables ?? []);
+  }, []);
+
+  const loadMenu = useCallback(async () => {
+    const [itemsRes, catsRes] = await Promise.all([fetch("/api/menu-items"), fetch("/api/categories")]);
+    setMenuItems(await itemsRes.json());
+    setCategories(await catsRes.json());
+  }, []);
 
   useEffect(() => {
     load();
   }, [load]);
 
   useEffect(() => {
+    loadTables();
+    loadMenu();
+  }, [loadTables, loadMenu]);
+
+  useEffect(() => {
     const timer = setInterval(load, 5000);
     return () => clearInterval(timer);
   }, [load]);
 
-  useEffect(() => {
-    fetch("/api/menu-items")
-      .then((res) => res.json())
-      .then((data) => setMenuItems((data as MenuItem[]).filter((item) => item.available)))
-      .catch(() => {});
-  }, []);
-
-  const grouped = useMemo(() => {
-    const map = new Map<string, Order[]>();
-    for (const order of orders) {
-      const list = map.get(order.tableNumber) ?? [];
-      list.push(order);
-      map.set(order.tableNumber, list);
-    }
-    return [...map.entries()].sort((a, b) => Number(a[0]) - Number(b[0]) || a[0].localeCompare(b[0]));
-  }, [orders]);
+  const openOrders = useMemo(
+    () => orders.filter((order) => order.status === "open" || order.status === "served"),
+    [orders],
+  );
+  const freeTables = useMemo(() => {
+    const busyTables = new Set(openOrders.map((order) => order.tableId));
+    return tables.filter((table) => !busyTables.has(table.id));
+  }, [tables, openOrders]);
 
   async function patchOrder(id: number, body: Record<string, unknown>) {
     setBusy(true);
@@ -105,21 +112,17 @@ export default function AdminOrders({ rate }: { rate: number }) {
       });
       const data = await res.json().catch(() => ({}));
       if (!res.ok) setError(data.error ?? "Update failed");
-      await load();
+      await Promise.all([load(), loadTables()]);
       return data.order as Order | undefined;
     } finally {
       setBusy(false);
     }
   }
 
-  async function markServed(order: Order) {
-    await patchOrder(order.id, { status: "served" });
-  }
-
   async function cancelOrder(order: Order) {
     setConfirmAction({
-      title: `Cancel order #${order.id}?`,
-      body: "This removes it from the kitchen queue and cannot be undone.",
+      title: `Cancel bill #${order.id}?`,
+      body: `Table ${order.tableNumber} will be cleared without payment. This cannot be undone.`,
       run: async () => {
         await patchOrder(order.id, { status: "cancelled" });
       },
@@ -129,7 +132,7 @@ export default function AdminOrders({ rate }: { rate: number }) {
   async function removeItem(order: Order, item: OrderItem) {
     setConfirmAction({
       title: `Remove ${item.name}?`,
-      body: `Order #${order.id} will be recalculated without it.`,
+      body: `Bill #${order.id} will be recalculated without it.`,
       run: async () => {
         setBusy(true);
         try {
@@ -166,7 +169,7 @@ export default function AdminOrders({ rate }: { rate: number }) {
     }
   }
 
-  async function addItem(order: Order, menuItemId: number) {
+  async function addItemToTicket(order: Order, menuItemId: number) {
     setBusy(true);
     try {
       const res = await fetch(`/api/orders/${order.id}/items`, {
@@ -183,25 +186,43 @@ export default function AdminOrders({ rate }: { rate: number }) {
     }
   }
 
+  async function toggleAvailability(item: MenuItem) {
+    setMenuItems((current) =>
+      current.map((entry) => (entry.id === item.id ? { ...entry, available: !entry.available } : entry)),
+    );
+    const res = await fetch(`/api/menu-items/${item.id}`, {
+      method: "PATCH",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ available: !item.available }),
+    });
+    if (!res.ok) {
+      setMenuItems((current) =>
+        current.map((entry) => (entry.id === item.id ? { ...entry, available: item.available } : entry)),
+      );
+      setError("Could not change availability");
+    }
+  }
+
   return (
     <div className="min-h-screen pb-16" style={{ background: "#f5f0eb" }}>
       <header className="sticky top-0 z-20 backdrop-blur bg-[#f5f0eb]/90 border-b border-black/5">
         <div className="max-w-3xl mx-auto px-4 pt-4 pb-2">
           <div className="flex items-center justify-between">
             <div>
-              <h1 className="text-xl font-black text-gray-900">Orders</h1>
-              <p className="text-[11px] text-gray-500">
-                Live · updates every 5s · 1 USD = {rate.toLocaleString("en-US")} ៛
-              </p>
+              <h1 className="text-xl font-black text-gray-900">Bills</h1>
+              <p className="text-[11px] text-gray-500">Live · 1 USD = {rate.toLocaleString("en-US")} ៛</p>
             </div>
             <div className="flex gap-2">
-              <a href="/admin/tables" className="px-3 py-2 rounded-xl bg-white text-xs font-semibold text-gray-700 shadow-sm">
-                Tables & QR
-              </a>
-              <a 
-                href="/"
+              <button
+                onClick={() => setSoldOutOpen(true)}
                 className="px-3 py-2 rounded-xl bg-white text-xs font-semibold text-gray-700 shadow-sm"
               >
+                Sold out
+              </button>
+              <a href="/admin/tables" className="px-3 py-2 rounded-xl bg-white text-xs font-semibold text-gray-700 shadow-sm">
+                Tables
+              </a>
+              <a href="/" className="px-3 py-2 rounded-xl bg-white text-xs font-semibold text-gray-700 shadow-sm">
                 Menu
               </a>
             </div>
@@ -209,7 +230,7 @@ export default function AdminOrders({ rate }: { rate: number }) {
 
           <div className="flex gap-2 mt-3">
             <div className="flex-1 rounded-2xl bg-white px-3 py-2 shadow-sm">
-              <p className="text-[10px] uppercase tracking-wide text-gray-400 font-bold">Open orders</p>
+              <p className="text-[10px] uppercase tracking-wide text-gray-400 font-bold">Open bills</p>
               <p className="text-lg font-black text-gray-900 leading-tight">{summary.open}</p>
             </div>
             <div className="flex-1 rounded-2xl bg-white px-3 py-2 shadow-sm">
@@ -241,101 +262,135 @@ export default function AdminOrders({ rate }: { rate: number }) {
 
       <main className="max-w-3xl mx-auto px-4 pt-4 space-y-6">
         {error && <p className="text-xs text-red-600 bg-red-50 border border-red-100 rounded-xl px-3 py-2">{error}</p>}
-        {loading && <p className="text-center text-gray-400 text-sm py-10">Loading orders…</p>}
-        {!loading && orders.length === 0 && (
-          <p className="text-center text-gray-400 text-sm py-16">No orders here yet.</p>
+        {loading && <p className="text-center text-gray-400 text-sm py-10">Loading bills…</p>}
+
+        {!loading && openOrders.length === 0 && tab === "active" && (
+          <p className="text-center text-gray-400 text-sm py-10">No open bills — every table is free.</p>
         )}
 
-        {grouped.map(([tableNumber, tableOrders]) => (
-          <section key={tableNumber}>
-            <h2 className="text-xs font-black uppercase tracking-wider text-gray-500 mb-2">Table {tableNumber}</h2>
-            <div className="space-y-3">
-              {tableOrders.map((order) => (
-                <article key={order.id} className="bg-white rounded-2xl shadow-sm p-4">
-                  <div className="flex items-center justify-between">
-                    <div className="flex items-center gap-2">
-                      <span className="font-bold text-sm text-gray-900">#{order.id}</span>
-                      <span className={`text-[10px] font-bold px-2 py-0.5 rounded-full ${STATUS_STYLE[order.status]}`}>
+        {openOrders.map((order) => (
+          <article key={order.id} className="bg-white rounded-2xl shadow-sm p-4">
+            <div className="flex items-center justify-between">
+              <div className="flex items-center gap-2">
+                <span className="w-9 h-9 rounded-xl bg-amber-500 text-white font-black flex items-center justify-center text-sm">
+                  {order.tableNumber}
+                </span>
+                <div>
+                  <p className="font-bold text-sm text-gray-900 leading-tight">Bill #{order.id}</p>
+                  <p className="text-[11px] text-gray-400">
+                    opened {timeOf(order.createdAt)}
+                    {order.status === "served" ? " · served" : ""}
+                  </p>
+                </div>
+              </div>
+              <span className="text-base font-black text-gray-900">{formatUsd(order.totalCents)}</span>
+            </div>
+
+            <ul className="mt-3 space-y-1">
+              {order.items.map((item) => (
+                <li key={item.id} className="flex justify-between text-xs text-gray-600">
+                  <span>
+                    {item.quantity} × {item.name}
+                    {item.note && <span className="text-amber-700"> · {item.note}</span>}
+                  </span>
+                  <span>{formatUsd(item.unitPriceCents * item.quantity)}</span>
+                </li>
+              ))}
+            </ul>
+            <p className="text-[11px] text-gray-400 mt-1">{formatKhr(order.totalCents, rate)}</p>
+
+            {order.note && (
+              <p className="mt-2 text-xs text-amber-800 bg-amber-50 rounded-lg px-2 py-1.5">📝 {order.note}</p>
+            )}
+
+            <div className="flex flex-wrap gap-2 mt-3">
+              <button
+                onClick={() => setPayOrder(order)}
+                className="px-3 py-2 rounded-xl bg-gray-900 text-white text-xs font-bold"
+              >
+                Charge
+              </button>
+              <button
+                onClick={() => setAddToTable({ id: order.tableId, number: order.tableNumber })}
+                className="px-3 py-2 rounded-xl bg-amber-100 text-amber-900 text-xs font-bold"
+              >
+                + Add dish
+              </button>
+              <button
+                onClick={() => setEditOrder(order)}
+                className="px-3 py-2 rounded-xl bg-white border border-gray-200 text-gray-700 text-xs font-bold"
+              >
+                Modify
+              </button>
+              {order.status === "open" && (
+                <button
+                  onClick={() => patchOrder(order.id, { status: "served" })}
+                  disabled={busy}
+                  className="px-3 py-2 rounded-xl bg-emerald-500 text-white text-xs font-bold disabled:opacity-50"
+                >
+                  Served
+                </button>
+              )}
+              <button
+                onClick={() => cancelOrder(order)}
+                className="px-3 py-2 rounded-xl text-red-600 text-xs font-bold"
+              >
+                Cancel
+              </button>
+            </div>
+          </article>
+        ))}
+
+        {tab !== "active" &&
+          orders.map((order) => (
+            <article key={order.id} className="bg-white rounded-2xl shadow-sm p-4">
+              <div className="flex items-center justify-between">
+                <div className="flex items-center gap-2">
+                  <span className="w-9 h-9 rounded-xl bg-gray-200 text-gray-700 font-black flex items-center justify-center text-sm">
+                    {order.tableNumber}
+                  </span>
+                  <div>
+                    <p className="font-bold text-sm text-gray-900 leading-tight">
+                      Bill #{order.id}
+                      <span
+                        className={`ml-2 text-[10px] font-bold px-2 py-0.5 rounded-full ${
+                          order.status === "paid" ? "bg-gray-200 text-gray-700" : "bg-red-100 text-red-700"
+                        }`}
+                      >
                         {order.status}
                       </span>
-                      <span className="text-[11px] text-gray-400">{timeOf(order.createdAt)}</span>
-                    </div>
-                    <span className="text-sm font-black text-gray-900">{formatUsd(order.totalCents)}</span>
+                    </p>
+                    <p className="text-[11px] text-gray-400">
+                      {timeOf(order.paidAt ?? order.createdAt)} · {order.items.length} lines
+                    </p>
                   </div>
+                </div>
+                <div className="text-right">
+                  <p className="font-black text-sm text-gray-900">{formatUsd(order.totalCents)}</p>
+                  <a href={`/admin/receipt/${order.id}`} target="_blank" rel="noreferrer" className="text-[11px] font-bold text-amber-700">
+                    Receipt →
+                  </a>
+                </div>
+              </div>
+            </article>
+          ))}
 
-                  <ul className="mt-2 space-y-1">
-                    {order.items.map((item) => (
-                      <li key={item.id} className="flex justify-between text-xs text-gray-600">
-                        <span>
-                          {item.quantity} × {item.name}
-                        </span>
-                        <span>{formatUsd(item.unitPriceCents * item.quantity)}</span>
-                      </li>
-                    ))}
-                  </ul>
-                  <p className="text-[11px] text-gray-400 mt-1">{formatKhr(order.totalCents, rate)}</p>
-
-                  {order.note && (
-                    <p className="mt-2 text-xs text-amber-800 bg-amber-50 rounded-lg px-2 py-1.5">📝 {order.note}</p>
-                  )}
-
-                  {order.status !== "paid" && order.status !== "cancelled" && (
-                    <div className="flex flex-wrap gap-2 mt-3">
-                      {order.status === "open" && (
-                        <button
-                          onClick={() => markServed(order)}
-                          disabled={busy}
-                          className="px-3 py-2 rounded-xl bg-emerald-500 text-white text-xs font-bold disabled:opacity-50"
-                        >
-                          Mark served
-                        </button>
-                      )}
-                      <button
-                        onClick={() => setPayOrder(order)}
-                        className="px-3 py-2 rounded-xl bg-gray-900 text-white text-xs font-bold"
-                      >
-                        Charge
-                      </button>
-                      <button
-                        onClick={() => setEditOrder(order)}
-                        className="px-3 py-2 rounded-xl bg-white border border-gray-200 text-gray-700 text-xs font-bold"
-                      >
-                        Modify
-                      </button>
-                      <button
-                        onClick={() => cancelOrder(order)}
-                        className="px-3 py-2 rounded-xl text-red-600 text-xs font-bold"
-                      >
-                        Cancel
-                      </button>
-                    </div>
-                  )}
-
-                  {order.status === "paid" && (
-                    <div className="flex items-center justify-between mt-3">
-                      <p className="text-[11px] text-gray-500">
-                        Paid {order.paidCurrency ?? ""} ·{" "}
-                        {order.paidAmountCents != null
-                          ? order.paidCurrency === "KHR"
-                            ? `${formatKhr(order.paidAmountCents, rate)} (${formatUsd(order.paidAmountCents)})`
-                            : formatUsd(order.paidAmountCents)
-                          : ""}
-                      </p>
-                      <a
-                        href={`/admin/receipt/${order.id}`}
-                        target="_blank"
-                        rel="noreferrer"
-                        className="text-xs font-bold text-amber-700"
-                      >
-                        Receipt →
-                      </a>
-                    </div>
-                  )}
-                </article>
+        {tab === "active" && freeTables.length > 0 && (
+          <section>
+            <h2 className="text-xs font-black uppercase tracking-wider text-gray-500 mb-2">Free tables — start a bill</h2>
+            <div className="flex flex-wrap gap-2">
+              {freeTables.map((table) => (
+                <button
+                  key={table.id}
+                  onClick={() => setAddToTable({ id: table.id, number: table.number })}
+                  className="px-4 py-2.5 rounded-xl bg-white text-sm font-bold text-gray-700 shadow-sm"
+                >
+                  Table {table.number} +
+                </button>
               ))}
             </div>
           </section>
-        ))}
+        )}
       </main>
 
       {payOrder && (
@@ -351,6 +406,19 @@ export default function AdminOrders({ rate }: { rate: number }) {
         />
       )}
 
+      {addToTable && (
+        <AddDishesSheet
+          table={addToTable}
+          menuItems={menuItems}
+          categories={categories}
+          rate={rate}
+          onClose={() => setAddToTable(null)}
+          onAdded={async () => {
+            await Promise.all([load(), loadTables()]);
+          }}
+        />
+      )}
+
       {editOrder && (
         <EditOrderSheet
           order={editOrder}
@@ -358,9 +426,18 @@ export default function AdminOrders({ rate }: { rate: number }) {
           rate={rate}
           busy={busy}
           onClose={() => setEditOrder(null)}
-          onAdd={(menuItemId) => addItem(editOrder, menuItemId)}
+          onAdd={(menuItemId) => addItemToTicket(editOrder, menuItemId)}
           onChangeQuantity={(item, delta) => changeItemQuantity(editOrder, item, delta)}
           onRemove={(item) => removeItem(editOrder, item)}
+        />
+      )}
+
+      {soldOutOpen && (
+        <SoldOutSheet
+          items={menuItems}
+          categories={categories}
+          onToggle={toggleAvailability}
+          onClose={() => setSoldOutOpen(false)}
         />
       )}
 
@@ -394,6 +471,8 @@ export default function AdminOrders({ rate }: { rate: number }) {
   );
 }
 
+/* ------------------------------------------------------------------ sheets */
+
 function PaymentSheet({
   order,
   rate,
@@ -415,12 +494,12 @@ function PaymentSheet({
   const change = changeCents(order.totalCents, { currency, tendered: entered }, rate);
   const short = tenderedCents > 0 && tenderedCents < order.totalCents;
 
-  async function confirm(exact: boolean) {
+  async function confirm() {
     setBusy(true);
     try {
       await onPaid({
         currency,
-        amountCents: exact ? order.totalCents : Math.max(order.totalCents, tenderedCents),
+        amountCents: entered > 0 ? Math.max(order.totalCents, tenderedCents) : order.totalCents,
       });
     } finally {
       setBusy(false);
@@ -434,6 +513,7 @@ function PaymentSheet({
           <h3 className="font-bold text-gray-900">Charge · Table {order.tableNumber}</h3>
           <button onClick={onClose} className="w-8 h-8 rounded-full bg-gray-100 text-gray-500">✕</button>
         </div>
+        <p className="text-[11px] text-gray-400 mt-0.5">Bill #{order.id} · {order.items.length} lines</p>
 
         <div className="mt-4 rounded-2xl bg-gray-50 p-4 text-center">
           <p className="text-[11px] uppercase tracking-wide text-gray-400 font-bold">Total due</p>
@@ -465,32 +545,30 @@ function PaymentSheet({
           value={tendered}
           onChange={(event) => setTendered(event.target.value)}
           inputMode="decimal"
-          placeholder={currency === "USD" ? formatUsd(order.totalCents).replace("$", "") : String(totalKhr)}
+          placeholder={currency === "USD" ? (order.totalCents / 100).toFixed(2) : String(totalKhr)}
           className="w-full border border-gray-200 rounded-xl px-4 py-3 text-lg font-bold focus:outline-none focus:ring-2 focus:ring-amber-300"
         />
 
         <div className="flex gap-2 mt-2 flex-wrap">
-          {currency === "USD" ? (
-            ["5", "10", "20", "50"].map((value) => (
-              <button
-                key={value}
-                onClick={() => setTendered(value)}
-                className="px-3 py-1.5 rounded-lg bg-gray-100 text-xs font-bold text-gray-700"
-              >
-                ${value}
-              </button>
-            ))
-          ) : (
-            [1000, 2000, 5000, 10000].map((value) => (
-              <button
-                key={value}
-                onClick={() => setTendered(String(value))}
-                className="px-3 py-1.5 rounded-lg bg-gray-100 text-xs font-bold text-gray-700"
-              >
-                {value.toLocaleString("en-US")}៛
-              </button>
-            ))
-          )}
+          {currency === "USD"
+            ? ["5", "10", "20", "50"].map((value) => (
+                <button
+                  key={value}
+                  onClick={() => setTendered(value)}
+                  className="px-3 py-1.5 rounded-lg bg-gray-100 text-xs font-bold text-gray-700"
+                >
+                  ${value}
+                </button>
+              ))
+            : [1000, 2000, 5000, 10000, 20000].map((value) => (
+                <button
+                  key={value}
+                  onClick={() => setTendered(String(value))}
+                  className="px-3 py-1.5 rounded-lg bg-gray-100 text-xs font-bold text-gray-700"
+                >
+                  {value.toLocaleString("en-US")}៛
+                </button>
+              ))}
           <button
             onClick={() => setTendered(currency === "USD" ? (order.totalCents / 100).toFixed(2) : String(totalKhr))}
             className="px-3 py-1.5 rounded-lg bg-amber-100 text-xs font-bold text-amber-800"
@@ -507,13 +585,154 @@ function PaymentSheet({
         </div>
 
         <button
-          onClick={() => confirm(!tendered)}
+          onClick={confirm}
           disabled={busy || short}
           className="w-full mt-4 py-3.5 rounded-2xl bg-emerald-600 hover:bg-emerald-700 text-white font-bold text-sm disabled:opacity-50"
         >
-          {busy ? "Saving…" : "Mark as paid"}
+          {busy ? "Saving…" : "Charge & print receipt"}
         </button>
-        <p className="text-[10px] text-gray-400 text-center mt-2">A receipt opens after payment.</p>
+        <p className="text-[10px] text-gray-400 text-center mt-2">
+          Table {order.tableNumber} is cleared for the next customer.
+        </p>
+      </div>
+    </div>
+  );
+}
+
+function AddDishesSheet({
+  table,
+  menuItems,
+  categories,
+  rate,
+  onClose,
+  onAdded,
+}: {
+  table: { id: number; number: string };
+  menuItems: MenuItem[];
+  categories: Category[];
+  rate: number;
+  onClose: () => void;
+  onAdded: () => Promise<void>;
+}) {
+  const [quantities, setQuantities] = useState<Record<number, number>>({});
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState<string | null>(null);
+  const [activeCategory, setActiveCategory] = useState<number | null>(categories[0]?.id ?? null);
+
+  const lines = Object.entries(quantities)
+    .map(([id, quantity]) => ({ item: menuItems.find((entry) => entry.id === Number(id)), quantity }))
+    .filter((line): line is { item: MenuItem; quantity: number } => Boolean(line.item) && line.quantity > 0);
+
+  const total = lines.reduce((sum, line) => sum + parsePriceToCents(line.item.price, rate) * line.quantity, 0);
+
+  async function submit() {
+    if (lines.length === 0 || busy) return;
+    setBusy(true);
+    setError(null);
+    try {
+      const res = await fetch("/api/tickets", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          tableId: table.id,
+          items: lines.map((line) => ({ menuItemId: line.item.id, quantity: line.quantity })),
+        }),
+      });
+      const data = await res.json().catch(() => ({}));
+      if (!res.ok) {
+        setError(data.error ?? "Could not add the dishes");
+        return;
+      }
+      await onAdded();
+      onClose();
+    } catch {
+      setError("Network error — try again");
+    } finally {
+      setBusy(false);
+    }
+  }
+
+  return (
+    <div className="fixed inset-0 z-50 flex items-end sm:items-center justify-center" style={{ background: "rgba(0,0,0,0.55)" }}>
+      <div className="w-full sm:max-w-md bg-white rounded-t-3xl sm:rounded-3xl max-h-[88vh] flex flex-col">
+        <div className="flex items-center justify-between px-5 pt-5 pb-3 border-b border-gray-100">
+          <div>
+            <h3 className="font-bold text-gray-900">Add dish · Table {table.number}</h3>
+            <p className="text-[11px] text-gray-400">Goes straight onto the table&apos;s bill</p>
+          </div>
+          <button onClick={onClose} className="w-8 h-8 rounded-full bg-gray-100 text-gray-500">✕</button>
+        </div>
+
+        <div className="px-4 pt-3 flex gap-2 overflow-x-auto">
+          {categories.map((category) => (
+            <button
+              key={category.id}
+              onClick={() => setActiveCategory(category.id)}
+              className={`shrink-0 px-3 py-1.5 rounded-lg text-xs font-bold ${
+                activeCategory === category.id ? "bg-gray-900 text-white" : "bg-gray-100 text-gray-600"
+              }`}
+            >
+              {category.icon} {category.name}
+            </button>
+          ))}
+        </div>
+
+        <div className="flex-1 overflow-y-auto px-4 py-3 space-y-1">
+          {menuItems
+            .filter((item) => item.categoryId === activeCategory)
+            .map((item) => {
+              const quantity = quantities[item.id] ?? 0;
+              return (
+                <div key={item.id} className="flex items-center gap-3 py-2">
+                  <div className="flex-1">
+                    <p className={`text-sm font-semibold ${item.available ? "text-gray-900" : "text-gray-400 line-through"}`}>
+                      {item.name}
+                    </p>
+                    <p className="text-[11px] text-gray-500">{item.price ?? "—"}</p>
+                  </div>
+                  {item.available ? (
+                    <div className="flex items-center gap-2">
+                      <button
+                        onClick={() =>
+                          setQuantities((current) => ({ ...current, [item.id]: Math.max(0, quantity - 1) }))
+                        }
+                        className="w-8 h-8 rounded-full bg-gray-100 font-bold"
+                      >
+                        −
+                      </button>
+                      <span className="w-5 text-center text-sm font-bold">{quantity}</span>
+                      <button
+                        onClick={() => setQuantities((current) => ({ ...current, [item.id]: quantity + 1 }))}
+                        className="w-8 h-8 rounded-full bg-amber-500 text-white font-bold"
+                      >
+                        +
+                      </button>
+                    </div>
+                  ) : (
+                    <span className="text-[10px] font-bold text-gray-400">SOLD OUT</span>
+                  )}
+                </div>
+              );
+            })}
+        </div>
+
+        <div className="px-5 py-4 border-t border-gray-100">
+          {error && <p className="text-xs text-red-500 mb-2">{error}</p>}
+          <div className="flex items-center justify-between mb-3">
+            <span className="text-sm text-gray-500">Adding</span>
+            <span className="text-base font-black text-gray-900">
+              {formatUsd(total)}
+              <span className="text-gray-400 font-normal text-xs"> · {formatKhr(total, rate)}</span>
+            </span>
+          </div>
+          <button
+            onClick={submit}
+            disabled={lines.length === 0 || busy}
+            className="w-full py-3.5 rounded-2xl bg-amber-500 text-white font-bold text-sm disabled:opacity-40"
+          >
+            {busy ? "Adding…" : "Add to bill"}
+          </button>
+        </div>
       </div>
     </div>
   );
@@ -590,11 +809,13 @@ function EditOrderSheet({
               className="flex-1 border border-gray-200 rounded-xl px-3 py-2.5 text-sm"
             >
               <option value="">Choose…</option>
-              {menuItems.map((item) => (
-                <option key={item.id} value={item.id}>
-                  {item.name} {item.price ? `· ${item.price}` : ""}
-                </option>
-              ))}
+              {menuItems
+                .filter((item) => item.available)
+                .map((item) => (
+                  <option key={item.id} value={item.id}>
+                    {item.name} {item.price ? `· ${item.price}` : ""}
+                  </option>
+                ))}
             </select>
             <button
               onClick={async () => {
@@ -616,6 +837,74 @@ function EditOrderSheet({
               <span className="text-gray-400 font-normal text-xs"> · {formatKhr(order.totalCents, rate)}</span>
             </span>
           </div>
+        </div>
+      </div>
+    </div>
+  );
+}
+
+function SoldOutSheet({
+  items,
+  categories,
+  onToggle,
+  onClose,
+}: {
+  items: MenuItem[];
+  categories: Category[];
+  onToggle: (item: MenuItem) => Promise<void>;
+  onClose: () => void;
+}) {
+  return (
+    <div className="fixed inset-0 z-50 flex items-end sm:items-center justify-center" style={{ background: "rgba(0,0,0,0.55)" }}>
+      <div className="w-full sm:max-w-md bg-white rounded-t-3xl sm:rounded-3xl max-h-[88vh] flex flex-col">
+        <div className="flex items-center justify-between px-5 pt-5 pb-3 border-b border-gray-100">
+          <div>
+            <h3 className="font-bold text-gray-900">Sold out</h3>
+            <p className="text-[11px] text-gray-400">Switch a dish off the menu for customers</p>
+          </div>
+          <button onClick={onClose} className="w-8 h-8 rounded-full bg-gray-100 text-gray-500">✕</button>
+        </div>
+
+        <div className="flex-1 overflow-y-auto px-5 py-3">
+          {categories.map((category) => {
+            const list = items.filter((item) => item.categoryId === category.id);
+            if (list.length === 0) return null;
+            return (
+              <div key={category.id} className="mb-4">
+                <p className="text-[11px] font-black uppercase tracking-wider text-gray-400 mb-1">
+                  {category.icon} {category.name}
+                </p>
+                {list.map((item) => (
+                  <div key={item.id} className="flex items-center justify-between py-2">
+                    <span className={`text-sm ${item.available ? "text-gray-800" : "text-gray-400 line-through"}`}>
+                      {item.name}
+                    </span>
+                    <button
+                      onClick={() => onToggle(item)}
+                      role="switch"
+                      aria-checked={item.available}
+                      className={`w-12 h-7 rounded-full transition relative ${
+                        item.available ? "bg-emerald-500" : "bg-gray-300"
+                      }`}
+                    >
+                      <span
+                        className={`absolute top-0.5 w-6 h-6 rounded-full bg-white shadow transition-all ${
+                          item.available ? "left-5.5 translate-x-0" : "left-0.5"
+                        }`}
+                        style={{ left: item.available ? 22 : 2 }}
+                      />
+                    </button>
+                  </div>
+                ))}
+              </div>
+            );
+          })}
+        </div>
+
+        <div className="px-5 py-4 border-t border-gray-100">
+          <button onClick={onClose} className="w-full py-3 rounded-2xl bg-gray-900 text-white text-sm font-bold">
+            Done
+          </button>
         </div>
       </div>
     </div>
