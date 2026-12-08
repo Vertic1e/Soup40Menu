@@ -4,6 +4,15 @@ import { useState, useEffect, useCallback } from "react";
 import type { RestaurantInfo, Category, MenuItem } from "@/types/menu";
 import ItemLightbox from "@/components/ItemLightbox";
 import AdminPanel from "@/components/AdminPanel";
+import AdminLogin from "@/components/AdminLogin";
+import SetupDialog from "@/components/SetupDialog";
+
+type AdminStatus = {
+  enabled: boolean;
+  authRequired: boolean;
+  authenticated: boolean;
+  setupRequired: boolean;
+};
 
 export default function MenuPage() {
   const [info, setInfo] = useState<RestaurantInfo | null>(null);
@@ -12,7 +21,12 @@ export default function MenuPage() {
   const [activeCategory, setActiveCategory] = useState<number | null>(null);
   const [selectedItem, setSelectedItem] = useState<MenuItem | null>(null);
   const [adminOpen, setAdminOpen] = useState(false);
-  const [adminEnabled, setAdminEnabled] = useState(false);
+  const [admin, setAdmin] = useState<AdminStatus>({
+    enabled: false,
+    authRequired: false,
+    authenticated: false,
+    setupRequired: false,
+  });
   const [loading, setLoading] = useState(true);
 
   const fetchAll = useCallback(async () => {
@@ -23,8 +37,13 @@ export default function MenuPage() {
         fetch("/api/menu-items"),
         fetch("/api/admin/status"),
       ]);
-      const adminData = await adminRes.json().catch(() => ({ enabled: false }));
-      setAdminEnabled(!!adminData.enabled);
+      const adminData = await adminRes.json().catch(() => null);
+      setAdmin({
+        enabled: !!adminData?.enabled,
+        authRequired: !!adminData?.authRequired,
+        authenticated: !!adminData?.authenticated,
+        setupRequired: !!adminData?.setupRequired,
+      });
       const infoData = await infoRes.json();
       const catsData: Category[] = await catsRes.json();
       const itemsData: MenuItem[] = await itemsRes.json();
@@ -40,6 +59,17 @@ export default function MenuPage() {
       setLoading(false);
     }
   }, [activeCategory]);
+
+  const refreshAdminStatus = useCallback(async () => {
+    const res = await fetch("/api/admin/status", { cache: "no-store" });
+    const data = await res.json().catch(() => null);
+    setAdmin({
+      enabled: !!data?.enabled,
+      authRequired: !!data?.authRequired,
+      authenticated: !!data?.authenticated,
+      setupRequired: !!data?.setupRequired,
+    });
+  }, []);
 
   useEffect(() => {
     fetchAll();
@@ -67,7 +97,7 @@ export default function MenuPage() {
       {/* Header */}
       <header className="pt-10 pb-6 px-6 text-center relative">
         {/* Admin button (only rendered when ADMIN_ENABLED=true on the server) */}
-        {adminEnabled && (
+        {admin.enabled && (
         <button
           onClick={() => setAdminOpen(true)}
           className="absolute top-4 right-4 bg-white/80 hover:bg-white text-gray-500 hover:text-gray-800 rounded-full p-2 shadow transition-all"
@@ -168,7 +198,7 @@ export default function MenuPage() {
         {filteredItems.length === 0 ? (
           <div className="text-center py-20">
             <p className="text-gray-400 text-lg">No items in this category yet.</p>
-            {adminEnabled && (
+            {admin.enabled && (
               <button
                 onClick={() => setAdminOpen(true)}
                 className="mt-4 px-6 py-2 rounded-full text-sm font-medium text-amber-700 border border-amber-300 hover:bg-amber-50 transition"
@@ -227,8 +257,26 @@ export default function MenuPage() {
         />
       )}
 
-      {/* Admin Panel */}
-      {adminOpen && adminEnabled && (
+      {/* Admin: PIN screen → database setup (first run) → panel */}
+      {adminOpen && admin.enabled && !admin.authenticated && (
+        <AdminLogin
+          onClose={() => setAdminOpen(false)}
+          onSuccess={async () => {
+            await refreshAdminStatus();
+          }}
+        />
+      )}
+
+      {adminOpen && admin.enabled && admin.authenticated && admin.setupRequired && (
+        <SetupDialog
+          onClose={() => setAdminOpen(false)}
+          onDone={async () => {
+            await Promise.all([refreshAdminStatus(), fetchAll()]);
+          }}
+        />
+      )}
+
+      {adminOpen && admin.enabled && admin.authenticated && !admin.setupRequired && (
         <AdminPanel
           info={info}
           categories={categories}

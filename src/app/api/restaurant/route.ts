@@ -1,5 +1,5 @@
 import { NextResponse } from "next/server";
-import { adminEnabled } from "@/lib/admin";
+import { adminDenied } from "@/lib/admin";
 
 import { getDb } from "@/db";
 import { restaurantInfo } from "@/db/schema";
@@ -16,9 +16,8 @@ export async function GET() {
 }
 
 export async function PUT(req: Request) {
-  if (!adminEnabled()) {
-    return NextResponse.json({ error: "Admin is disabled" }, { status: 403 });
-  }
+  const denied = adminDenied(req);
+  if (denied) return denied;
   try {
     const db = getDb();
     const body = await req.json();

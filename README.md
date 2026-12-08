@@ -14,6 +14,8 @@ configured, it serves the dishes from [`src/data/menu.json`](src/data/menu.json)
    [![Deploy with Vercel](https://vercel.com/button)](https://vercel.com/new/clone?repository-url=https%3A%2F%2Fgithub.com%2FVertic1e%2FSoup40Menu&project-name=soup40-menu&repository-name=soup40-menu)
 
 2. Keep the defaults, press **Deploy**. No environment variables required.
+   (Add `ADMIN_ENABLED` + `ADMIN_PASSWORD` later only if you want to edit from
+   the phone — see Option B.)
 3. You get a URL like `https://soup40-menu.vercel.app` — that is your menu.
 
 ### QR code for tables
@@ -44,40 +46,48 @@ Vercel redeploys automatically in ~30 seconds.
 The fields `telegramUrl`, `locationUrl` and `wifiPassword` show as the social
 icons in the header when filled in.
 
-### Option B — edit from your phone (Postgres + admin panel)
+### Option B — edit from your phone (recommended)
 
-1. **Create a free Postgres database** — [Neon](https://neon.tech) is the quickest
-   (free tier, works with Vercel). Copy its connection string
-   (`postgresql://user:pass@host/db?sslmode=require`).
-2. **Create the tables and load the menu** — on your computer, in this folder:
+Nobody needs a laptop for this; it all works from the phone browser.
 
-   ```bash
-   cp .env.example .env          # paste DATABASE_URL into .env
-   npm install
-   npm run db:setup              # creates tables + imports src/data/menu.json
-   ```
+**1. Add a Postgres database** — in Vercel: **Storage → Create Database →
+Neon**. It is free and the `DATABASE_URL` is added to your project
+automatically. (Neon, Supabase or any Postgres URL also work — just add it as
+`DATABASE_URL` yourself.)
 
-   Run it again with `npm run db:setup -- --reset` to reload the sample menu.
-3. **Tell Vercel about the database** — Project → Settings → Environment
-   Variables:
+**2. Turn the admin panel on** — **Settings → Environment Variables**:
 
-   | Name | Value |
-   | --- | --- |
-   | `DATABASE_URL` | your Postgres connection string |
-   | `ADMIN_ENABLED` | `true` (while you edit) |
+| Name | Value |
+| --- | --- |
+| `ADMIN_ENABLED` | `true` |
+| `ADMIN_PASSWORD` | your PIN, e.g. `4821` |
 
-   Redeploy.
-4. Open the site on your phone, tap **⚙️**, edit the restaurant info, categories
-   and dishes, upload photos. Changes are saved to Postgres and appear instantly
-   for everyone.
-5. When you are done, set `ADMIN_ENABLED` to `false` (or delete it) and redeploy
-   — the ⚙️ button and every write endpoint disappear (403 for crafted requests).
+Then **Deployments → ⋯ → Redeploy** (env changes only apply to new deployments).
 
-When `ADMIN_ENABLED` is not `"true"` (or no database is configured):
+**3. Open your site on the phone → tap ⚙️ → enter the PIN.**
 
-- The ⚙️ admin button and the "Add items" button are not rendered.
-- `/api/admin/status` reports `enabled: false`.
-- Every mutating API route (`POST` / `PUT` / `DELETE`) returns `403 Forbidden`.
+The first time, the panel offers **“Create tables & load menu”** — one tap
+creates the schema and copies the current dishes in. After that the ⚙️ panel is
+the normal editor:
+
+- **Info** — restaurant name, subtitle, phone, Telegram, map link, WiFi password
+- **Categories** — add / rename / delete tabs, pick an emoji
+- **Items** — name, price, description, availability, and photos straight from
+  the phone camera (auto-compressed, max 900 px)
+
+Changes save to Postgres and appear on every phone instantly.
+
+**4. Decide how the panel is protected**
+
+- With `ADMIN_PASSWORD` set: the ⚙️ button stays visible but asks for the PIN.
+  Keep it — you can edit the menu any time from your phone, customers cannot.
+- Without `ADMIN_PASSWORD`: anyone opening the site can edit it. Only do this
+  while setting things up, then add the PIN.
+- To hide the panel completely: set `ADMIN_ENABLED=false` and redeploy. Then the
+  ⚙️ button is gone and every write endpoint returns `403`.
+
+Sessions last 180 days per device; log out by clearing site data, or hit
+`DELETE /api/admin/login`.
 
 ## Local development
 
@@ -91,7 +101,16 @@ Optional `.env` for database mode:
 ```
 DATABASE_URL=postgresql://postgres:postgres@127.0.0.1:5432/app_db
 ADMIN_ENABLED=true
+ADMIN_PASSWORD=4821
 NEXT_PUBLIC_SITE_URL=https://your-site.vercel.app   # only for /qr links
+```
+
+Tables and seed data can be created either from the phone (⚙️ → setup) or from
+the terminal:
+
+```bash
+npm run db:setup              # create tables + load src/data/menu.json
+npm run db:setup -- --reset   # wipe and reload the sample menu
 ```
 
 ## Photos

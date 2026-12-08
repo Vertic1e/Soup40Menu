@@ -4,35 +4,59 @@ import { Pool } from "pg";
 /**
  * The menu can run with or without a database.
  *
- * - If `DATABASE_URL` is set (local dev, or a managed Postgres like Neon on
- *   Vercel) the app reads/writes Postgres and the admin panel can be enabled.
- * - If it is NOT set the app serves the menu from `src/data/menu.json`, which
- *   makes the public page deployable to Vercel with zero infrastructure.
+ * - If a Postgres URL is configured (local dev, Neon, Vercel Postgres, …) the
+ *   app reads/writes Postgres and the admin panel can be enabled.
+ * - If it is NOT configured the app serves the menu from `src/data/menu.json`,
+ *   which keeps the public page deployable with zero infrastructure.
  */
+
+/** Accepts the variable names used by the common Postgres integrations. */
+export function databaseUrl(): string | null {
+  const candidates = [
+    process.env.DATABASE_URL,
+    process.env.POSTGRES_URL,
+    process.env.POSTGRES_PRISMA_URL,
+    process.env.NEON_DATABASE_URL,
+  ];
+  for (const candidate of candidates) {
+    const value = candidate?.trim();
+    if (value) return value;
+  }
+  return null;
+}
+
 export function hasDatabase(): boolean {
-  return Boolean(process.env.DATABASE_URL);
+  return databaseUrl() !== null;
 }
 
 const globalForDb = globalThis as typeof globalThis & {
-  __arenaNextJsPostgresqlPool?: Pool;
-  __arenaNextJsPostgresqlDb?: NodePgDatabase;
+  __menuPgPool?: Pool;
+  __menuPgDb?: NodePgDatabase;
+  __menuPgUrl?: string;
 };
 
 /**
  * Lazily creates the connection pool so that importing this module never
- * throws when no DATABASE_URL is configured (static-JSON mode).
+ * throws when no database is configured (static-JSON mode).
  */
 export function getDb(): NodePgDatabase {
-  const databaseUrl = process.env.DATABASE_URL;
-  if (!databaseUrl) {
-    throw new Error("DATABASE_URL is not set — the menu is running in static JSON mode.");
+  const url = databaseUrl();
+  if (!url) {
+    throw new Error("No Postgres URL configured — the menu is running in static JSON mode.");
   }
 
-  if (!globalForDb.__arenaNextJsPostgresqlPool) {
-    globalForDb.__arenaNextJsPostgresqlPool = new Pool({ connectionString: databaseUrl });
+  if (!globalForDb.__menuPgPool || globalForDb.__menuPgUrl !== url) {
+    globalForDb.__menuPgPool = new Pool({
+      connectionString: url,
+      // Managed providers (Neon, Supabase, Vercel) use self-signed chains.
+      ssl: url.includes("sslmode=") || url.includes("localhost") || url.includes("127.0.0.1")
+        ? undefined
+        : { rejectUnauthorized: false },
+      max: 5,
+    });
+    globalForDb.__menuPgDb = drizzle(globalForDb.__menuPgPool);
+    globalForDb.__menuPgUrl = url;
   }
-  if (!globalForDb.__arenaNextJsPostgresqlDb) {
-    globalForDb.__arenaNextJsPostgresqlDb = drizzle(globalForDb.__arenaNextJsPostgresqlPool);
-  }
-  return globalForDb.__arenaNextJsPostgresqlDb;
+
+  return globalForDb.__menuPgDb as NodePgDatabase;
 }

@@ -14,28 +14,44 @@ import {
 import type { Category, MenuItem, RestaurantInfo } from "@/types/menu";
 
 /**
- * Read side of the menu. Uses Postgres when DATABASE_URL is set, otherwise the
- * static JSON file, so the public page always renders.
+ * Read side of the menu. Uses Postgres when a database is configured and falls
+ * back to the static JSON file if it is missing, unreachable, or not yet
+ * initialised — the public page never shows an error to a customer.
  */
 
 export async function getRestaurant(): Promise<RestaurantInfo | null> {
   if (!hasDatabase()) return staticRestaurantInfo();
-  const rows = await getDb().select().from(restaurantTable).limit(1);
-  return (rows[0] as RestaurantInfo | undefined) ?? null;
+  try {
+    const rows = await getDb().select().from(restaurantTable).limit(1);
+    return (rows[0] as RestaurantInfo | undefined) ?? null;
+  } catch (error) {
+    console.error("restaurant query failed, serving static menu:", error);
+    return staticRestaurantInfo();
+  }
 }
 
 export async function getCategories(): Promise<Category[]> {
   if (!hasDatabase()) return staticCategories();
-  return getDb()
-    .select()
-    .from(categoriesTable)
-    .orderBy(asc(categoriesTable.sortOrder)) as Promise<Category[]>;
+  try {
+    return (await getDb()
+      .select()
+      .from(categoriesTable)
+      .orderBy(asc(categoriesTable.sortOrder))) as Category[];
+  } catch (error) {
+    console.error("categories query failed, serving static menu:", error);
+    return staticCategories();
+  }
 }
 
 export async function getMenuItems(): Promise<MenuItem[]> {
   if (!hasDatabase()) return staticMenuItems();
-  return getDb()
-    .select()
-    .from(menuItemsTable)
-    .orderBy(asc(menuItemsTable.sortOrder)) as Promise<MenuItem[]>;
+  try {
+    return (await getDb()
+      .select()
+      .from(menuItemsTable)
+      .orderBy(asc(menuItemsTable.sortOrder))) as MenuItem[];
+  } catch (error) {
+    console.error("menu items query failed, serving static menu:", error);
+    return staticMenuItems();
+  }
 }
