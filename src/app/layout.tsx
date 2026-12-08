@@ -1,15 +1,29 @@
-import type { Metadata } from "next";
+import type { Metadata, Viewport } from "next";
 import type { ReactNode } from "react";
 import "./globals.css";
 
-export const metadata: Metadata = {
-  title: "Restaurant Menu",
-  description: "Restaurant digital menu",
-};
+import { getRestaurant } from "@/lib/store";
+
+export const viewport: Viewport = { themeColor: "#f5f0eb" };
+
+export async function generateMetadata(): Promise<Metadata> {
+  const info = await getRestaurant();
+  const name = info?.name ?? "Restaurant Menu";
+  return {
+    title: `${name} — Menu`,
+    description: info?.subtitle ?? `The current menu at ${name}.`,
+    openGraph: {
+      title: `${name} — Menu`,
+      description: info?.subtitle ?? `The current menu at ${name}.`,
+      type: "website",
+    },
+    appleWebApp: { capable: true, statusBarStyle: "default" },
+  };
+}
 
 export default function RootLayout({ children }: { children: ReactNode }) {
   return (
-    <html lang="km">
+    <html lang="en">
       <head>
         <link rel="preconnect" href="https://fonts.googleapis.com" />
         <link rel="preconnect" href="https://fonts.gstatic.com" crossOrigin="anonymous" />

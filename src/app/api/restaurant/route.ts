@@ -1,14 +1,14 @@
 import { NextResponse } from "next/server";
 import { adminEnabled } from "@/lib/admin";
 
-import { db } from "@/db";
+import { getDb } from "@/db";
 import { restaurantInfo } from "@/db/schema";
+import { getRestaurant } from "@/lib/store";
 import { eq } from "drizzle-orm";
 
 export async function GET() {
   try {
-    const info = await db.select().from(restaurantInfo).limit(1);
-    return NextResponse.json(info[0] ?? null);
+    return NextResponse.json(await getRestaurant());
   } catch (error) {
     console.error(error);
     return NextResponse.json({ error: "Failed to fetch restaurant info" }, { status: 500 });
@@ -20,6 +20,7 @@ export async function PUT(req: Request) {
     return NextResponse.json({ error: "Admin is disabled" }, { status: 403 });
   }
   try {
+    const db = getDb();
     const body = await req.json();
     const existing = await db.select().from(restaurantInfo).limit(1);
     if (existing.length === 0) {

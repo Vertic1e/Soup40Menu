@@ -1,0 +1,123 @@
+{
+  "_comment": "SAMPLE MENU — replace these dishes with the real ones. Edit this file, commit, and Vercel redeploys automatically. Used only when DATABASE_URL is not set.",
+  "restaurant": {
+    "name": "Soup 40",
+    "subtitle": "Soup · Noodles · Rice",
+    "phone": null,
+    "telegramUrl": null,
+    "locationUrl": null,
+    "wifiPassword": null
+  },
+  "categories": [
+    { "id": 1, "name": "Soups", "icon": "🍜", "sortOrder": 1 },
+    { "id": 2, "name": "Noodles", "icon": "🍲", "sortOrder": 2 },
+    { "id": 3, "name": "Rice", "icon": "🍚", "sortOrder": 3 },
+    { "id": 4, "name": "Drinks", "icon": "🥤", "sortOrder": 4 }
+  ],
+  "items": [
+    {
+      "id": 1,
+      "categoryId": 1,
+      "name": "Tom Yum Soup",
+      "description": "Hot and sour broth with lemongrass, lime leaf and shrimp.",
+      "price": "$3.50",
+      "sortOrder": 1
+    },
+    {
+      "id": 2,
+      "categoryId": 1,
+      "name": "Clear Pork Soup",
+      "description": "Light pork broth, minced pork, garlic and spring onion.",
+      "price": "$3.00",
+      "sortOrder": 2
+    },
+    {
+      "id": 3,
+      "categoryId": 1,
+      "name": "Sour Fish Soup",
+      "description": "River fish, tamarind, tomato and fresh herbs.",
+      "price": "$3.50",
+      "sortOrder": 3
+    },
+    {
+      "id": 4,
+      "categoryId": 1,
+      "name": "Pumpkin Coconut Soup",
+      "description": "Sweet pumpkin simmered in coconut milk.",
+      "price": "$3.00",
+      "sortOrder": 4
+    },
+    {
+      "id": 5,
+      "categoryId": 2,
+      "name": "Beef Noodle Soup",
+      "description": "Rice noodles, slow-cooked beef, herbs and bean sprouts.",
+      "price": "$4.00",
+      "sortOrder": 1
+    },
+    {
+      "id": 6,
+      "categoryId": 2,
+      "name": "Vermicelli Salad",
+      "description": "Cold rice noodles, vegetables, peanuts and sweet fish sauce.",
+      "price": "$3.00",
+      "sortOrder": 2
+    },
+    {
+      "id": 7,
+      "categoryId": 3,
+      "name": "Chicken Rice",
+      "description": "Poached chicken over fragrant rice with ginger sauce.",
+      "price": "$3.00",
+      "sortOrder": 1
+    },
+    {
+      "id": 8,
+      "categoryId": 3,
+      "name": "Fried Rice",
+      "description": "Wok-fried rice with egg, vegetables and chicken.",
+      "price": "$2.50",
+      "sortOrder": 2
+    },
+    {
+      "id": 9,
+      "categoryId": 3,
+      "name": "Beef Lok Lak",
+      "description": "Stir-fried beef with black pepper, served with rice and salad.",
+      "price": "$5.00",
+      "sortOrder": 3
+    },
+    {
+      "id": 10,
+      "categoryId": 3,
+      "name": "Stir-fried Vegetables",
+      "description": "Seasonal vegetables with garlic, served with rice.",
+      "price": "$2.50",
+      "sortOrder": 4
+    },
+    {
+      "id": 11,
+      "categoryId": 4,
+      "name": "Iced Coffee",
+      "description": "Strong coffee with sweet condensed milk and ice.",
+      "price": "$1.50",
+      "sortOrder": 1
+    },
+    {
+      "id": 12,
+      "categoryId": 4,
+      "name": "Fresh Coconut",
+      "description": "Chilled whole coconut.",
+      "price": "$2.00",
+      "sortOrder": 2
+    },
+    {
+      "id": 13,
+      "categoryId": 4,
+      "name": "Iced Tea",
+      "description": "House-brewed tea with lime.",
+      "price": "$1.00",
+      "sortOrder": 3
+    }
+  ]
+}
