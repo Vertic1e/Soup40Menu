@@ -44,18 +44,34 @@ Vercel redeploys automatically in ~30 seconds.
 The fields `telegramUrl`, `locationUrl` and `wifiPassword` show as the social
 icons in the header when filled in.
 
-### Option B — admin panel + Postgres
+### Option B — edit from your phone (Postgres + admin panel)
 
-If you want to edit from your phone without touching code, add a Postgres
-database and set `DATABASE_URL`:
+1. **Create a free Postgres database** — [Neon](https://neon.tech) is the quickest
+   (free tier, works with Vercel). Copy its connection string
+   (`postgresql://user:pass@host/db?sslmode=require`).
+2. **Create the tables and load the menu** — on your computer, in this folder:
 
-1. Create a Postgres database (Neon, Supabase or Vercel Postgres) and run the
-   schema from `src/db/schema.ts` (e.g. `npx drizzle-kit push`).
-2. In Vercel → Project → Settings → Environment Variables, add:
-   - `DATABASE_URL` = your Postgres connection string
-   - `ADMIN_ENABLED` = `true` **while you edit**
-3. Open the site, tap the ⚙️ button, edit and upload photos.
-4. Set `ADMIN_ENABLED` back to `false` (or delete it) and redeploy.
+   ```bash
+   cp .env.example .env          # paste DATABASE_URL into .env
+   npm install
+   npm run db:setup              # creates tables + imports src/data/menu.json
+   ```
+
+   Run it again with `npm run db:setup -- --reset` to reload the sample menu.
+3. **Tell Vercel about the database** — Project → Settings → Environment
+   Variables:
+
+   | Name | Value |
+   | --- | --- |
+   | `DATABASE_URL` | your Postgres connection string |
+   | `ADMIN_ENABLED` | `true` (while you edit) |
+
+   Redeploy.
+4. Open the site on your phone, tap **⚙️**, edit the restaurant info, categories
+   and dishes, upload photos. Changes are saved to Postgres and appear instantly
+   for everyone.
+5. When you are done, set `ADMIN_ENABLED` to `false` (or delete it) and redeploy
+   — the ⚙️ button and every write endpoint disappear (403 for crafted requests).
 
 When `ADMIN_ENABLED` is not `"true"` (or no database is configured):
 
