@@ -4,6 +4,7 @@ import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import type { Category, MenuItem } from "@/types/menu";
 import { formatKhr, formatUsd, parsePriceToCents } from "@/lib/money";
 import { playChime, unlockAudio } from "@/lib/chime";
+import LogoutButton from "@/components/LogoutButton";
 
 type OrderItem = { id: number; name: string; quantity: number; unitPriceCents: number; note: string | null };
 type Order = {
@@ -247,7 +248,7 @@ export default function AdminOrders({ rate }: { rate: number }) {
               <h1 className="text-xl font-black text-gray-900">Bills</h1>
               <p className="text-[11px] text-gray-500">Live · 1 USD = {rate.toLocaleString("en-US")} ៛</p>
             </div>
-            <div className="flex flex-wrap justify-end gap-1.5">
+            <div className="flex items-center gap-1.5">
               <button
                 onClick={() => {
                   const next = !soundOn;
@@ -263,18 +264,7 @@ export default function AdminOrders({ rate }: { rate: number }) {
               >
                 {soundOn ? "🔔" : "🔕"}
               </button>
-              <button
-                onClick={() => setSoldOutOpen(true)}
-                className="px-2.5 py-2 rounded-xl bg-white text-xs font-semibold text-gray-700 shadow-sm"
-              >
-                Sold out
-              </button>
-              <a href="/admin/analytics" className="px-3 py-2 rounded-xl bg-white text-xs font-semibold text-gray-700 shadow-sm">
-                Sales
-              </a>
-              <a href="/admin/tables" className="px-3 py-2 rounded-xl bg-white text-xs font-semibold text-gray-700 shadow-sm">
-                Tables
-              </a>
+              <LogoutButton />
             </div>
           </div>
 
@@ -294,7 +284,25 @@ export default function AdminOrders({ rate }: { rate: number }) {
             </div>
           </div>
 
-          <div className="flex gap-1 mt-3">
+          <div className="flex gap-1.5 mt-3">
+            <a href="/admin/menu" className="flex-1 py-2 rounded-xl bg-white text-xs font-bold text-gray-700 text-center shadow-sm">
+              Menu
+            </a>
+            <button
+              onClick={() => setSoldOutOpen(true)}
+              className="flex-1 py-2 rounded-xl bg-white text-xs font-bold text-gray-700 shadow-sm"
+            >
+              Sold out
+            </button>
+            <a href="/admin/analytics" className="flex-1 py-2 rounded-xl bg-white text-xs font-bold text-gray-700 text-center shadow-sm">
+              Sales
+            </a>
+            <a href="/admin/tables" className="flex-1 py-2 rounded-xl bg-white text-xs font-bold text-gray-700 text-center shadow-sm">
+              Tables
+            </a>
+          </div>
+
+          <div className="flex gap-1 mt-2">
             {TABS.map((item) => (
               <button
                 key={item.id}

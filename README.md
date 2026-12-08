@@ -64,11 +64,11 @@ automatically. (Neon, Supabase or any Postgres URL also work — just add it as
 
 Then **Deployments → ⋯ → Redeploy** (env changes only apply to new deployments).
 
-**3. Open your site on the phone → tap ⚙️ → enter the PIN.**
+**3. Open `https://your-site.vercel.app/admin` on the phone → enter the PIN.**
 
 The first time, the panel offers **“Create tables & load menu”** — one tap
-creates the schema and copies the current dishes in. After that the ⚙️ panel is
-the normal editor:
+creates the schema and copies the current dishes in. After that **Menu** on the
+admin board is the normal editor:
 
 - **Info** — restaurant name, subtitle, phone, Telegram, map link, WiFi password
 - **Categories** — add / rename / delete tabs, pick an emoji
@@ -79,12 +79,13 @@ Changes save to Postgres and appear on every phone instantly.
 
 **4. Decide how the panel is protected**
 
-- With `ADMIN_PASSWORD` set: the ⚙️ button stays visible but asks for the PIN.
+- With `ADMIN_PASSWORD` set: `/admin` asks for the PIN.
   Keep it — you can edit the menu any time from your phone, customers cannot.
-- Without `ADMIN_PASSWORD`: anyone opening the site can edit it. Only do this
+- Without `ADMIN_PASSWORD`: anyone opening `/admin` can edit it. Only do this
   while setting things up, then add the PIN.
-- To hide the panel completely: set `ADMIN_ENABLED=false` and redeploy. Then the
-  ⚙️ button is gone and every write endpoint returns `403`.
+- To close the admin area completely: set `ADMIN_ENABLED=false` and redeploy.
+  Then every `/admin` page shows “Admin is turned off” and every write endpoint
+  returns `403`.
 
 Sessions last 180 days per device; log out by clearing site data, or hit
 `DELETE /api/admin/login`.
@@ -129,6 +130,21 @@ once: the whole bill prints and the table is cleared for the next customer.
 total in USD **and** KHR with the rate used. It opens automatically after
 charging, and **Charge** is one tap — no cash entry, no change lines.
 
+### Where everything lives
+
+| URL | Who | What |
+| --- | --- | --- |
+| `/t/<code>` | customers | order / see the bill (open by scanning the table QR) |
+| `/` | customers | the menu, read-only — **no admin buttons at all** |
+| `/admin` | staff (PIN) | bills board, sold out, navigation |
+| `/admin/menu` | staff (PIN) | restaurant info, categories, items |
+| `/admin/analytics` | staff (PIN) | day-by-day and month-by-month sales |
+| `/admin/tables` | staff (PIN) | table QR codes |
+
+**Log out** sits in the top-right of every admin page; it clears the session cookie
+and returns to the PIN screen, so handing the phone to a waiter does not expose
+the admin area.
+
 ### Sales analytics (`/admin/analytics`)
 
 - **Today**, **this month** and **all time** revenue with bill counts and the
@@ -150,7 +166,7 @@ tap anywhere on the board unlocks it.
 
 ### Branding the customer view
 
-In **⚙️ → Info**:
+In **Admin → Menu → Info**:
 
 | Field | Where it appears |
 | --- | --- |
@@ -192,8 +208,8 @@ and the next order at that table opens a fresh bill.
 | Symptom | Cause / fix |
 | --- | --- |
 | Build fails with `relation "restaurant_info" does not exist` | Old deployment. `next build` no longer touches Postgres; redeploy the latest `main`. |
-| No ⚙️ button | `ADMIN_ENABLED` is not `"true"`, or you did not redeploy after adding it. |
-| ⚙️ asks for a PIN and rejects it | `ADMIN_PASSWORD` value differs from what you typed (it is case-sensitive). |
+| `/admin` says “Admin is turned off” | `ADMIN_ENABLED` is not `"true"`, or you did not redeploy after adding it. |
+| `/admin` asks for a PIN and rejects it | `ADMIN_PASSWORD` value differs from what you typed (it is case-sensitive). |
 | “Create tables & load menu” fails | `DATABASE_URL` missing/invalid (check Vercel → Storage → your database). |
 | Menu shows the sample dishes after editing | The database is unreachable, so the built-in JSON is being served — check the function logs. |
 | Panel edits do nothing | Writes need `DATABASE_URL`; without it the menu is read-only JSON. |
@@ -220,8 +236,8 @@ ADMIN_PASSWORD=4821
 NEXT_PUBLIC_SITE_URL=https://your-site.vercel.app   # only for /qr links
 ```
 
-Tables and seed data can be created either from the phone (⚙️ → setup) or from
-the terminal:
+Tables and seed data can be created either from the phone (Admin → Menu → setup)
+or from the terminal:
 
 ```bash
 npm run db:setup              # create tables + load src/data/menu.json
