@@ -3,10 +3,10 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import type { Category, MenuItem } from "@/types/menu";
 import { formatKhr, formatUsd, parsePriceToCents } from "@/lib/money";
-import { playChime, unlockAudio } from "@/lib/chime";
+import { isAudioUnlocked, playChime, unlockAudio } from "@/lib/chime";
 import LogoutButton from "@/components/LogoutButton";
 
-type OrderItem = { id: number; name: string; quantity: number; unitPriceCents: number; note: string | null };
+type OrderItem = { id: number; name: string; quantity: number; unitPriceCents: number; note: string | null; source?: string };
 type Order = {
   id: number;
   tableId: number;
@@ -52,7 +52,9 @@ export default function AdminOrders({ rate }: { rate: number }) {
   const [busy, setBusy] = useState(false);
   const [soundOn, setSoundOn] = useState(true);
   const [alert, setAlert] = useState<string | null>(null);
-  const signatureRef = useRef<string | null>(null);
+  const [audioReady, setAudioReady] = useState(false);
+  const seenItemIdsRef = useRef<Set<number> | null>(null);
+  const billIdsRef = useRef<Set<number> | null>(null);
 
   const load = useCallback(async () => {
     try {
@@ -67,28 +69,30 @@ export default function AdminOrders({ rate }: { rate: number }) {
       if (data.summary) setSummary(data.summary);
       setError(null);
 
-      // A bill is "new activity" when a table opens a bill or a line is added.
+      // Ring only for the customer's own orders: every line records whether it
+      // came from a QR order ("customer") or from the staff board ("staff").
       const live = next.filter((order) => order.status === "open" || order.status === "served");
-      const signature = live.map((order) => `${order.id}:${order.items.length}`).join("|");
-      const previous = signatureRef.current;
-      signatureRef.current = signature;
+      const lines = live.flatMap((order) => order.items.map((item) => ({ order, item })));
+      const seen = seenItemIdsRef.current;
+      const knownBills = billIdsRef.current;
 
-      if (previous !== null && previous !== signature) {
-        const previousMap = new Map<number, number>();
-        for (const entry of previous.split("|").filter(Boolean)) {
-          const [id, lines] = entry.split(":").map(Number);
-          previousMap.set(id, lines);
-        }
-        const changed = live.find((order) => (previousMap.get(order.id) ?? 0) < order.items.length);
-        if (changed) {
+      if (seen !== null) {
+        const fresh = lines.filter(
+          ({ item }) => !seen.has(item.id) && (item.source ?? "customer") !== "staff",
+        );
+        if (fresh.length > 0) {
+          const { order } = fresh[0];
           setAlert(
-            previousMap.has(changed.id)
-              ? `New items · Table ${changed.tableNumber}`
-              : `New order · Table ${changed.tableNumber}`,
+            knownBills?.has(order.id)
+              ? `New items · Table ${order.tableNumber}`
+              : `New order · Table ${order.tableNumber}`,
           );
           if (localStorage.getItem("menu_sound") !== "off") playChime();
         }
       }
+
+      seenItemIdsRef.current = new Set(lines.map(({ item }) => item.id));
+      billIdsRef.current = new Set(live.map((order) => order.id));
     } catch {
       setError("Could not load the board — retrying…");
     } finally {
@@ -117,6 +121,22 @@ export default function AdminOrders({ rate }: { rate: number }) {
     loadMenu();
     setSoundOn(localStorage.getItem("menu_sound") !== "off");
   }, [loadTables, loadMenu]);
+
+  // Phones only allow sound after a tap, so unlock on the first interaction
+  // anywhere on the board (the bell alone was easy to miss).
+  useEffect(() => {
+    const unlock = () => {
+      unlockAudio();
+      window.setTimeout(() => setAudioReady(isAudioUnlocked()), 120);
+    };
+    window.addEventListener("pointerdown", unlock);
+    window.addEventListener("keydown", unlock);
+    unlock();
+    return () => {
+      window.removeEventListener("pointerdown", unlock);
+      window.removeEventListener("keydown", unlock);
+    };
+  }, []);
 
   useEffect(() => {
     if (!alert) return;
@@ -249,6 +269,13 @@ export default function AdminOrders({ rate }: { rate: number }) {
               <p className="text-[11px] text-gray-500">Live · 1 USD = {rate.toLocaleString("en-US")} ៛</p>
             </div>
             <div className="flex items-center gap-1.5">
+              {soundOn && !audioReady && (
+                <span className="px-2 py-1 rounded-lg bg-amber-100 text-[10px] font-bold text-amber-800 leading-tight text-center">
+                  tap to
+                  <br />
+                  enable sound
+                </span>
+              )}
               <button
                 onClick={() => {
                   const next = !soundOn;

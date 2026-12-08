@@ -89,5 +89,7 @@ export const orderItems = pgTable("order_items", {
   unitPriceCents: integer("unit_price_cents").notNull().default(0),
   quantity: integer("quantity").notNull().default(1),
   note: text("note"),
+  /** who put the line on the bill: "customer" (QR order) or "staff" */
+  source: text("source").notNull().default("customer"),
   createdAt: timestamp("created_at").defaultNow(),
 });

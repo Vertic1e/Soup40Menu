@@ -20,6 +20,8 @@ export type OrderItemView = {
   unitPriceCents: number;
   quantity: number;
   note: string | null;
+  /** "customer" for QR orders, "staff" for dishes added from the board */
+  source: string;
 };
 
 export type OrderView = {
@@ -172,6 +174,7 @@ async function hydrate(rows: OrderRow[]): Promise<OrderView[]> {
       unitPriceCents: item.unitPriceCents,
       quantity: item.quantity,
       note: item.note,
+      source: item.source ?? "customer",
     });
     byOrder.set(item.orderId, list);
   }
@@ -325,7 +328,8 @@ export async function createOrder(input: {
     await db.update(ordersTable).set({ updatedAt: new Date() }).where(eq(ordersTable.id, orderId));
   }
 
-  await db.insert(orderItemsTable).values(values.map((value) => ({ ...value, orderId })));
+  const source = input.customerToken === "staff" ? "staff" : "customer";
+  await db.insert(orderItemsTable).values(values.map((value) => ({ ...value, orderId, source })));
   await recomputeTotal(orderId);
 
   return { order: (await getOrder(orderId)) as OrderView, appended };
@@ -361,6 +365,7 @@ export async function addOrderItem(
     unitPriceCents: parsePriceToCents(menuItem.price, rate),
     quantity: Math.max(1, Math.min(99, Math.trunc(item.quantity))),
     note: item.note?.trim() || null,
+    source: "staff",
   });
   await recomputeTotal(orderId);
 }

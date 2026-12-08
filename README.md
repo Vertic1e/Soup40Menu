@@ -225,11 +225,21 @@ the admin area.
 
 ### Order alerts
 
-The board plays a short chime and shows a "New order · Table 3" banner whenever
-a bill is opened or items are added, and refreshes every 5 seconds. Tap the
-🔔 button to mute (or to re-enable after a browser muted it); the choice is
-remembered on that device. Browsers only allow audio after a tap, so the first
-tap anywhere on the board unlocks it.
+The board refreshes every 5 seconds and rings when a **customer** sends an order
+from their phone: a two-tone chime played twice, a short buzz on phones, and a
+"New order · Table 3" (or "New items · Table 3") banner naming the table.
+
+- It rings for customer orders only. Dishes the staff add from the board are
+  stored with `source = "staff"` and stay silent — otherwise every "Add dish"
+  would set off the alarm.
+- Tap **🔔** to mute; the choice is remembered on that device
+  (`localStorage.menu_sound`). The button shows 🔕 when muted.
+- Phones block sound until the page has been touched once. The first tap
+  anywhere on the board unlocks audio — and a small *tap to enable sound* hint
+  sits next to the bell until it is unlocked, so a freshly opened board never
+  sits there silently.
+- The chime is generated with the Web Audio API, so there is no sound file to
+  host and nothing to load over the network.
 
 ### Branding the customer view
 
