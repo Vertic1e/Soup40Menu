@@ -28,7 +28,7 @@ export default function SetupDialog({ onClose, onDone }: Props) {
       }
       setResult(
         data.seeded
-          ? `Loaded ${data.categories} categories and ${data.items} items.`
+          ? `Loaded ${data.categories} categories, ${data.items} items and 10 table QR codes.`
           : "Database tables are ready — your menu was already there.",
       );
       await onDone();
@@ -48,7 +48,7 @@ export default function SetupDialog({ onClose, onDone }: Props) {
         </h2>
         <p className="text-gray-500 text-xs mt-2 mb-5 text-center leading-relaxed">
           {result ??
-            "The database is connected but empty. Tap below to create the tables and load your current menu — nothing is deleted."}
+            "The database is connected but empty. Tap below to create the tables, load your current menu and generate QR codes for 10 tables — nothing is deleted."}
         </p>
 
         {error && <p className="text-red-500 text-xs mb-3 text-center">{error}</p>}

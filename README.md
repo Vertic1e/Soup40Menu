@@ -89,6 +89,62 @@ Changes save to Postgres and appear on every phone instantly.
 Sessions last 180 days per device; log out by clearing site data, or hit
 `DELETE /api/admin/login`.
 
+## Self-ordering (tables, QR, receipts)
+
+Customers scan the QR code stuck on their table, tap dishes, and the order lands
+on the staff board. Works on any phone, no app.
+
+### For the customer
+
+1. Scans the table's QR → `https://your-site.vercel.app/t/<table-code>`
+2. Taps dishes to add them, reviews the order (`$` and `៛` shown side by side),
+   adds a note for the kitchen, taps **Place order**.
+3. Sees **My orders** with live status: Received → Served → Paid.
+
+Their cart and orders are tied to a cookie on that phone, so a reload or a
+closed tab does not lose anything, and other tables never see their order.
+
+### For the staff (on a phone or tablet)
+
+- **Orders board** — `⚙️ → Orders` or `/admin`:
+  - live (refreshes every 5 s), grouped by table
+  - today's takings, open orders and active tables at the top
+  - **Mark served**, **Charge**, **Modify**, **Cancel**
+- **Charge** — pick Dollars or Riel, type the cash received (or tap a note
+  preset / *Exact*), see the change in both currencies, confirm. A receipt opens
+  automatically.
+- **Modify** — add a dish, change quantities, remove a line. Removing or
+  cancelling always asks for confirmation first, and closed orders are locked.
+- **Receipt** — `/admin/receipt/<id>`: 80 mm thermal-friendly layout with every
+  line, the total in USD **and** KHR, cash received, change and the rate used.
+  Prints from the phone's browser or a Bluetooth thermal printer.
+- **Tables & QR** — `/admin/tables`: every table with its own QR code, add or
+  delete tables, and **Print** to produce a sheet of table cards.
+
+### Currency
+
+Every amount is stored as USD cents and converted for display, so totals never
+drift. The rate lives in one place:
+
+```
+KHR_PER_USD=4000
+```
+
+Change it in Vercel and redeploy; older receipts keep the rate they were issued
+with. Menu prices written as `$3.50`, `3.50`, `15,000៛` or `4000` are all
+understood (bare numbers of 1000+ are treated as riel).
+
+### How orders are stored
+
+| Table | What it keeps |
+| --- | --- |
+| `restaurant_tables` | table number + the secret code in its QR |
+| `orders` | table, status, total (USD cents), rate, payment details |
+| `order_items` | name and price **copied at order time**, so editing the menu later never rewrites history |
+
+The order tables are created automatically the first time the app needs them, so
+deployments that already had a menu upgrade themselves.
+
 ## Troubleshooting
 
 | Symptom | Cause / fix |
@@ -99,6 +155,9 @@ Sessions last 180 days per device; log out by clearing site data, or hit
 | “Create tables & load menu” fails | `DATABASE_URL` missing/invalid (check Vercel → Storage → your database). |
 | Menu shows the sample dishes after editing | The database is unreachable, so the built-in JSON is being served — check the function logs. |
 | Panel edits do nothing | Writes need `DATABASE_URL`; without it the menu is read-only JSON. |
+| “Ordering is not set up yet” on a table QR | No `DATABASE_URL` connected — orders need Postgres. |
+| Table QR shows 404 | The table was deleted. Re-print it from `/admin/tables`. |
+| Order prices look wrong | A menu price like `3.5` means $3.50; write `3,500៛` for riel. |
 
 ## Local development
 
