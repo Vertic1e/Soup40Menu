@@ -39,3 +39,49 @@ export const menuItems = pgTable("menu_items", {
   sortOrder: integer("sort_order").notNull().default(0),
   createdAt: timestamp("created_at").defaultNow(),
 });
+
+/* -------------------------------------------------------------------------
+ * Self-ordering: tables, orders, order items
+ * ---------------------------------------------------------------------- */
+
+export const restaurantTables = pgTable("restaurant_tables", {
+  id: serial("id").primaryKey(),
+  number: text("number").notNull().unique(),
+  token: text("token").notNull().unique(),
+  sortOrder: integer("sort_order").notNull().default(0),
+  createdAt: timestamp("created_at").defaultNow(),
+});
+
+export const orders = pgTable("orders", {
+  id: serial("id").primaryKey(),
+  tableId: integer("table_id")
+    .notNull()
+    .references(() => restaurantTables.id, { onDelete: "cascade" }),
+  /** open → served → paid, or cancelled */
+  status: text("status").notNull().default("open"),
+  /** anonymous cookie of the phone that placed the order */
+  customerToken: text("customer_token"),
+  note: text("note"),
+  totalCents: integer("total_cents").notNull().default(0),
+  exchangeRate: integer("exchange_rate").notNull().default(4000),
+  createdAt: timestamp("created_at").defaultNow(),
+  updatedAt: timestamp("updated_at").defaultNow(),
+  servedAt: timestamp("served_at"),
+  paidAt: timestamp("paid_at"),
+  paidCurrency: text("paid_currency"),
+  paidAmountCents: integer("paid_amount_cents"),
+});
+
+export const orderItems = pgTable("order_items", {
+  id: serial("id").primaryKey(),
+  orderId: integer("order_id")
+    .notNull()
+    .references(() => orders.id, { onDelete: "cascade" }),
+  menuItemId: integer("menu_item_id"),
+  /** snapshot so receipts stay correct after the menu changes */
+  name: text("name").notNull(),
+  unitPriceCents: integer("unit_price_cents").notNull().default(0),
+  quantity: integer("quantity").notNull().default(1),
+  note: text("note"),
+  createdAt: timestamp("created_at").defaultNow(),
+});

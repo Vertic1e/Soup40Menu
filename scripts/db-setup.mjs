@@ -9,6 +9,7 @@
  */
 import "dotenv/config";
 import { readFile } from "node:fs/promises";
+import { randomBytes } from "node:crypto";
 import pg from "pg";
 
 const reset = process.argv.includes("--reset");
@@ -53,7 +54,55 @@ create table if not exists menu_items (
   sort_order integer not null default 0,
   created_at timestamp default now()
 );
+
+create table if not exists restaurant_tables (
+  id serial primary key,
+  number text not null unique,
+  token text not null unique,
+  sort_order integer not null default 0,
+  created_at timestamp default now()
+);
+
+create table if not exists orders (
+  id serial primary key,
+  table_id integer not null references restaurant_tables(id) on delete cascade,
+  status text not null default 'open',
+  customer_token text,
+  note text,
+  total_cents integer not null default 0,
+  exchange_rate integer not null default 4000,
+  created_at timestamp default now(),
+  updated_at timestamp default now(),
+  served_at timestamp,
+  paid_at timestamp,
+  paid_currency text,
+  paid_amount_cents integer
+);
+
+create table if not exists order_items (
+  id serial primary key,
+  order_id integer not null references orders(id) on delete cascade,
+  menu_item_id integer,
+  name text not null,
+  unit_price_cents integer not null default 0,
+  quantity integer not null default 1,
+  note text,
+  created_at timestamp default now()
+);
+
+create index if not exists orders_status_idx on orders (status);
+create index if not exists orders_table_idx on orders (table_id);
+create index if not exists order_items_order_idx on order_items (order_id);
 `;
+
+const TOKEN_ALPHABET = "abcdefghjkmnpqrstuvwxyz23456789";
+
+function makeToken(length = 8) {
+  const bytes = randomBytes(length);
+  let out = "";
+  for (let i = 0; i < length; i += 1) out += TOKEN_ALPHABET[bytes[i] % TOKEN_ALPHABET.length];
+  return out;
+}
 
 try {
   await client.connect();
@@ -61,7 +110,9 @@ try {
   console.log("✓ tables ready");
 
   if (reset) {
-    await client.query("truncate menu_items, categories, restaurant_info restart identity cascade");
+    await client.query(
+      "truncate order_items, orders, restaurant_tables, menu_items, categories, restaurant_info restart identity cascade",
+    );
     console.log("✓ menu cleared (--reset)");
   }
 
@@ -112,6 +163,22 @@ try {
       itemCount += 1;
     }
     console.log(`✓ seeded ${idMap.size} categories and ${itemCount} items`);
+  }
+
+  const tables = await client.query("select count(*)::int as count from restaurant_tables");
+  if (tables.rows[0].count === 0) {
+    const values = [];
+    const params = [];
+    for (let index = 0; index < 10; index += 1) {
+      params.push(String(index + 1), makeToken(), index);
+      const base = index * 3;
+      values.push(`($${base + 1}, $${base + 2}, $${base + 3})`);
+    }
+    await client.query(
+      `insert into restaurant_tables (number, token, sort_order) values ${values.join(", ")}`,
+      params,
+    );
+    console.log("✓ created 10 tables (1-10) with QR tokens");
   }
 } catch (error) {
   console.error("✗ setup failed:", error.message);

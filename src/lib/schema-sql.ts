@@ -1,0 +1,78 @@
+/**
+ * Idempotent DDL, split so ordering can be added to an existing deployment
+ * without creating empty menu tables (which would hide the built-in sample
+ * menu before the owner runs setup).
+ */
+export const MENU_SCHEMA_SQL = `
+create table if not exists restaurant_info (
+  id serial primary key,
+  name text not null,
+  subtitle text,
+  phone text,
+  telegram_url text,
+  location_url text,
+  wifi_password text,
+  updated_at timestamp default now()
+);
+
+create table if not exists categories (
+  id serial primary key,
+  name text not null,
+  icon text not null default '🍽️',
+  sort_order integer not null default 0,
+  created_at timestamp default now()
+);
+
+create table if not exists menu_items (
+  id serial primary key,
+  category_id integer not null references categories(id) on delete cascade,
+  name text not null,
+  description text,
+  price text,
+  image_url text,
+  available boolean not null default true,
+  sort_order integer not null default 0,
+  created_at timestamp default now()
+);`;
+
+export const ORDER_SCHEMA_SQL = `create table if not exists restaurant_tables (
+  id serial primary key,
+  number text not null unique,
+  token text not null unique,
+  sort_order integer not null default 0,
+  created_at timestamp default now()
+);
+
+create table if not exists orders (
+  id serial primary key,
+  table_id integer not null references restaurant_tables(id) on delete cascade,
+  status text not null default 'open',
+  customer_token text,
+  note text,
+  total_cents integer not null default 0,
+  exchange_rate integer not null default 4000,
+  created_at timestamp default now(),
+  updated_at timestamp default now(),
+  served_at timestamp,
+  paid_at timestamp,
+  paid_currency text,
+  paid_amount_cents integer
+);
+
+create table if not exists order_items (
+  id serial primary key,
+  order_id integer not null references orders(id) on delete cascade,
+  menu_item_id integer,
+  name text not null,
+  unit_price_cents integer not null default 0,
+  quantity integer not null default 1,
+  note text,
+  created_at timestamp default now()
+);
+
+create index if not exists orders_status_idx on orders (status);
+create index if not exists orders_table_idx on orders (table_id);
+create index if not exists order_items_order_idx on order_items (order_id);
+`;
+
+export const SCHEMA_SQL = MENU_SCHEMA_SQL + "\n" + ORDER_SCHEMA_SQL;

@@ -1,4 +1,5 @@
 import { createHmac, timingSafeEqual } from "node:crypto";
+import { cookies } from "next/headers";
 
 import { hasDatabase } from "@/db";
 
@@ -56,19 +57,28 @@ function readCookie(req: Request, name: string): string | null {
   return null;
 }
 
+function tokenIsValid(provided: string | null | undefined): boolean {
+  const password = adminPassword();
+  if (!password) return true; // no PIN configured → open admin (local dev)
+  if (!provided) return false;
+  const a = Buffer.from(provided);
+  const b = Buffer.from(sessionToken(password));
+  return a.length === b.length && timingSafeEqual(a, b);
+}
+
 /** True when this request may mutate the menu. */
 export function isAdmin(req: Request): boolean {
   if (!adminEnabled()) return false;
+  if (!adminPassword()) return true;
+  return tokenIsValid(readCookie(req, ADMIN_COOKIE));
+}
 
-  const password = adminPassword();
-  if (!password) return true; // no PIN configured → open admin (local dev)
-
-  const expected = sessionToken(password);
-  const provided = readCookie(req, ADMIN_COOKIE);
-  if (!provided) return false;
-  const a = Buffer.from(provided);
-  const b = Buffer.from(expected);
-  return a.length === b.length && timingSafeEqual(a, b);
+/** Same check for server components that read cookies directly. */
+export async function isAdminSession(): Promise<boolean> {
+  if (!adminEnabled()) return false;
+  if (!adminPassword()) return true;
+  const store = await cookies();
+  return tokenIsValid(store.get(ADMIN_COOKIE)?.value);
 }
 
 /** 403 when the admin panel is off, 401 when the PIN is missing/wrong. */

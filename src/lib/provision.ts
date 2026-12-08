@@ -1,42 +1,13 @@
 import { sql } from "drizzle-orm";
 
 import { getDb } from "@/db";
+import { SCHEMA_SQL } from "@/lib/schema-sql";
 import { categories as categoriesTable, menuItems as menuItemsTable, restaurantInfo as restaurantTable } from "@/db/schema";
 import { staticCategories, staticMenuItems, staticRestaurantInfo } from "@/lib/menu-data";
+import { ensureTables } from "@/lib/orders";
 
 /** Same DDL as `scripts/db-setup.mjs`; safe to run repeatedly. */
-export const SCHEMA_SQL = `
-create table if not exists restaurant_info (
-  id serial primary key,
-  name text not null,
-  subtitle text,
-  phone text,
-  telegram_url text,
-  location_url text,
-  wifi_password text,
-  updated_at timestamp default now()
-);
 
-create table if not exists categories (
-  id serial primary key,
-  name text not null,
-  icon text not null default '🍽️',
-  sort_order integer not null default 0,
-  created_at timestamp default now()
-);
-
-create table if not exists menu_items (
-  id serial primary key,
-  category_id integer not null references categories(id) on delete cascade,
-  name text not null,
-  description text,
-  price text,
-  image_url text,
-  available boolean not null default true,
-  sort_order integer not null default 0,
-  created_at timestamp default now()
-);
-`;
 
 /** Has the schema been created yet? Used by the admin panel to offer setup. */
 export async function tablesExist(): Promise<boolean> {
@@ -74,6 +45,7 @@ export async function provisionDatabase(): Promise<ProvisionResult> {
     .limit(1);
 
   if (existing.length > 0) {
+    await ensureTables();
     return { tables: true, seeded: false, categories: 0, items: 0 };
   }
 
@@ -113,6 +85,8 @@ export async function provisionDatabase(): Promise<ProvisionResult> {
     });
     itemCount += 1;
   }
+
+  await ensureTables();
 
   return { tables: true, seeded: true, categories: idMap.size, items: itemCount };
 }
