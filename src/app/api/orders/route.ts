@@ -77,14 +77,14 @@ export async function POST(req: Request) {
     const match = cookieHeader.match(new RegExp(`${GUEST_COOKIE}=([^;]+)`));
     const guestToken = match ? decodeURIComponent(match[1]) : randomUUID();
 
-    const order = await createOrder({
+    const { order, appended } = await createOrder({
       tableId: table.id,
       customerToken: guestToken,
       note: body.note?.slice(0, 300) ?? null,
       items,
     });
 
-    const response = NextResponse.json({ order }, { status: 201 });
+    const response = NextResponse.json({ order, appended }, { status: 201 });
     if (!match) {
       response.cookies.set(GUEST_COOKIE, guestToken, {
         httpOnly: true,

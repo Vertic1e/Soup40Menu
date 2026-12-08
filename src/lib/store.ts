@@ -1,6 +1,7 @@
 import { asc } from "drizzle-orm";
 
 import { getDb, hasDatabase } from "@/db";
+import { ensureSchemaReady } from "@/lib/schema-ready";
 import {
   categories as categoriesTable,
   menuItems as menuItemsTable,
@@ -21,6 +22,7 @@ import type { Category, MenuItem, RestaurantInfo } from "@/types/menu";
 
 export async function getRestaurant(): Promise<RestaurantInfo | null> {
   if (!hasDatabase()) return staticRestaurantInfo();
+  await ensureSchemaReady().catch(() => {});
   try {
     const rows = await getDb().select().from(restaurantTable).limit(1);
     return (rows[0] as RestaurantInfo | undefined) ?? null;
@@ -32,6 +34,7 @@ export async function getRestaurant(): Promise<RestaurantInfo | null> {
 
 export async function getCategories(): Promise<Category[]> {
   if (!hasDatabase()) return staticCategories();
+  await ensureSchemaReady().catch(() => {});
   try {
     return (await getDb()
       .select()
@@ -45,6 +48,7 @@ export async function getCategories(): Promise<Category[]> {
 
 export async function getMenuItems(): Promise<MenuItem[]> {
   if (!hasDatabase()) return staticMenuItems();
+  await ensureSchemaReady().catch(() => {});
   try {
     return (await getDb()
       .select()

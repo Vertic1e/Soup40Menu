@@ -6,6 +6,8 @@ export interface RestaurantInfo {
   telegramUrl: string | null;
   locationUrl: string | null;
   wifiPassword: string | null;
+  logoUrl: string | null;
+  footerNote: string | null;
   updatedAt: string | null;
 }
 

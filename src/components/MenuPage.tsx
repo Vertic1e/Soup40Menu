@@ -6,6 +6,7 @@ import ItemLightbox from "@/components/ItemLightbox";
 import AdminPanel from "@/components/AdminPanel";
 import AdminLogin from "@/components/AdminLogin";
 import SetupDialog from "@/components/SetupDialog";
+import RestaurantFooter from "@/components/RestaurantFooter";
 
 type AdminStatus = {
   enabled: boolean;
@@ -120,6 +121,11 @@ export default function MenuPage() {
             </svg>
           </button>
         </div>
+        )}
+
+        {info?.logoUrl && (
+          // eslint-disable-next-line @next/next/no-img-element
+          <img src={info.logoUrl} alt={info.name} className="mx-auto mb-3 max-h-24 w-auto object-contain" />
         )}
 
         {/* Restaurant name */}
@@ -259,6 +265,8 @@ export default function MenuPage() {
           </div>
         )}
       </main>
+
+      <RestaurantFooter info={info} />
 
       {/* Item Lightbox */}
       {selectedItem && (

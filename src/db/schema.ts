@@ -15,6 +15,10 @@ export const restaurantInfo = pgTable("restaurant_info", {
   telegramUrl: text("telegram_url"),
   locationUrl: text("location_url"),
   wifiPassword: text("wifi_password"),
+  /** logo shown at the top of the customer view (URL or base64 data URL) */
+  logoUrl: text("logo_url"),
+  /** free text at the bottom of the customer view: hours, address, thanks… */
+  footerNote: text("footer_note"),
   updatedAt: timestamp("updated_at").defaultNow(),
 });
 

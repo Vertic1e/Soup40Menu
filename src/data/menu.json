@@ -6,7 +6,9 @@
     "phone": null,
     "telegramUrl": null,
     "locationUrl": null,
-    "wifiPassword": null
+    "wifiPassword": null,
+    "logoUrl": null,
+    "footerNote": null
   },
   "categories": [
     { "id": 1, "name": "Soups", "icon": "🍜", "sortOrder": 1 },

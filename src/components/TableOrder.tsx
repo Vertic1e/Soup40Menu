@@ -1,53 +1,42 @@
 "use client";
 
 import { useCallback, useEffect, useMemo, useState } from "react";
-import type { Category, MenuItem } from "@/types/menu";
+import type { Category, MenuItem, RestaurantInfo } from "@/types/menu";
 import { formatKhr, formatUsd, parsePriceToCents } from "@/lib/money";
+import RestaurantFooter from "@/components/RestaurantFooter";
 
-type OrderItem = {
-  id: number;
-  name: string;
-  quantity: number;
-  unitPriceCents: number;
-  note: string | null;
-};
-
-type Order = {
+type TicketItem = { id: number; name: string; quantity: number; unitPriceCents: number; note: string | null };
+type Ticket = {
   id: number;
   status: "open" | "served" | "paid" | "cancelled";
   totalCents: number;
+  items: TicketItem[];
   createdAt: string | null;
-  paidAt: string | null;
-  items: OrderItem[];
 };
 
 type CartLine = { menuItemId: number; name: string; unitPriceCents: number; quantity: number };
 
-const STATUS_LABEL: Record<Order["status"], string> = {
-  open: "Received",
+const STATUS_LABEL: Record<Ticket["status"], string> = {
+  open: "With the kitchen",
   served: "Served",
   paid: "Paid",
   cancelled: "Cancelled",
 };
 
-const STATUS_STYLE: Record<Order["status"], string> = {
-  open: "bg-amber-100 text-amber-800",
-  served: "bg-emerald-100 text-emerald-800",
-  paid: "bg-gray-200 text-gray-700",
-  cancelled: "bg-red-100 text-red-700",
-};
-
 export default function TableOrder({
   table,
+  restaurant: initialRestaurant,
   rate,
   orderingEnabled,
 }: {
   table: { id: number; number: string; token: string };
+  restaurant: RestaurantInfo | null;
   rate: number;
   orderingEnabled: boolean;
 }) {
   const cartKey = `soup40-cart-${table.id}`;
 
+  const [restaurant] = useState<RestaurantInfo | null>(initialRestaurant);
   const [categories, setCategories] = useState<Category[]>([]);
   const [items, setItems] = useState<MenuItem[]>([]);
   const [activeCategory, setActiveCategory] = useState<number | null>(null);
@@ -56,17 +45,16 @@ export default function TableOrder({
   const [orderNote, setOrderNote] = useState("");
   const [submitting, setSubmitting] = useState(false);
   const [error, setError] = useState<string | null>(null);
-  const [orders, setOrders] = useState<Order[]>([]);
-  const [placedId, setPlacedId] = useState<number | null>(null);
+  const [ticket, setTicket] = useState<Ticket | null>(null);
+  const [toast, setToast] = useState<string | null>(null);
   const [loading, setLoading] = useState(true);
 
   const loadMenu = useCallback(async () => {
     try {
       const [catsRes, itemsRes] = await Promise.all([fetch("/api/categories"), fetch("/api/menu-items")]);
       const cats: Category[] = await catsRes.json();
-      const menu: MenuItem[] = await itemsRes.json();
       setCategories(cats);
-      setItems(menu);
+      setItems(await itemsRes.json());
       setActiveCategory((current) => current ?? cats[0]?.id ?? null);
     } catch {
       setError("Could not load the menu. Check your connection.");
@@ -75,27 +63,27 @@ export default function TableOrder({
     }
   }, []);
 
-  const loadOrders = useCallback(async () => {
+  const loadTicket = useCallback(async () => {
     try {
-      const res = await fetch("/api/orders/mine", { cache: "no-store" });
+      const res = await fetch(`/api/table/${table.token}/bill`, { cache: "no-store" });
       const data = await res.json();
-      setOrders(data.orders ?? []);
+      setTicket(data.ticket ?? null);
     } catch {
-      /* keep the last known list */
+      /* keep the last known bill */
     }
-  }, []);
+  }, [table.token]);
 
   useEffect(() => {
     loadMenu();
-    loadOrders();
-  }, [loadMenu, loadOrders]);
+    loadTicket();
+  }, [loadMenu, loadTicket]);
 
-  // Poll while there is something live to watch.
+  // Keep the shared bill fresh (staff may add or serve dishes).
   useEffect(() => {
-    if (!orders.some((order) => order.status === "open" || order.status === "served")) return;
-    const timer = setInterval(loadOrders, 8000);
+    if (!ticket) return;
+    const timer = setInterval(loadTicket, 8000);
     return () => clearInterval(timer);
-  }, [orders, loadOrders]);
+  }, [ticket, loadTicket]);
 
   useEffect(() => {
     try {
@@ -111,7 +99,7 @@ export default function TableOrder({
       if (cart.length === 0) localStorage.removeItem(cartKey);
       else localStorage.setItem(cartKey, JSON.stringify(cart));
     } catch {
-      /* storage may be unavailable (private mode) */
+      /* private mode */
     }
   }, [cart, cartKey]);
 
@@ -122,8 +110,7 @@ export default function TableOrder({
   const totalQuantity = useMemo(() => cart.reduce((sum, line) => sum + line.quantity, 0), [cart]);
 
   function addToCart(item: MenuItem) {
-    if (!orderingEnabled) return;
-    setPlacedId(null);
+    if (!orderingEnabled || !item.available) return;
     setCart((current) => {
       const existing = current.find((line) => line.menuItemId === item.id);
       if (existing) {
@@ -168,8 +155,12 @@ export default function TableOrder({
       setCart([]);
       setOrderNote("");
       setCartOpen(false);
-      setPlacedId(data.order?.id ?? null);
-      await loadOrders();
+      setTicket(data.order ?? null);
+      setToast(
+        data.appended
+          ? `Added to your bill #${data.order?.id}`
+          : `Added to your bill #${data.order?.id}`,
+      );
     } catch {
       setError("Network error — please try again");
     } finally {
@@ -177,7 +168,13 @@ export default function TableOrder({
     }
   }
 
-  const visibleItems = items.filter((item) => item.categoryId === activeCategory && item.available);
+  useEffect(() => {
+    if (!toast) return;
+    const timer = setTimeout(() => setToast(null), 3000);
+    return () => clearTimeout(timer);
+  }, [toast]);
+
+  const visibleItems = items.filter((item) => item.categoryId === activeCategory);
   const quantityFor = (id: number) => cart.find((line) => line.menuItemId === id)?.quantity ?? 0;
 
   if (loading) {
@@ -189,13 +186,25 @@ export default function TableOrder({
   }
 
   return (
-    <div className="min-h-screen pb-28" style={{ background: "#f5f0eb" }}>
+    <div className="min-h-screen pb-32" style={{ background: "#f5f0eb" }}>
+      {/* Branding */}
       <header className="pt-8 pb-4 px-5 text-center">
+        {restaurant?.logoUrl && (
+          // eslint-disable-next-line @next/next/no-img-element
+          <img
+            src={restaurant.logoUrl}
+            alt={restaurant.name}
+            className="mx-auto mb-3 max-h-24 w-auto object-contain"
+          />
+        )}
         <span className="inline-flex items-center gap-2 rounded-full bg-white px-4 py-1.5 text-xs font-bold tracking-wide text-amber-700 shadow-sm">
           TABLE {table.number}
         </span>
-        <h1 className="text-2xl font-black mt-3 text-gray-900">Tap a dish to order</h1>
-        <p className="text-gray-500 text-sm mt-1">Your order goes straight to the kitchen</p>
+        <h1 className="text-2xl font-black mt-3 text-gray-900">
+          {restaurant?.name ?? "Menu"}
+        </h1>
+        {restaurant?.subtitle && <p className="text-gray-500 text-sm mt-1">{restaurant.subtitle}</p>}
+        <p className="text-gray-400 text-xs mt-2">Tap a dish to add it to your bill</p>
       </header>
 
       {!orderingEnabled && (
@@ -204,6 +213,7 @@ export default function TableOrder({
         </div>
       )}
 
+      {/* Category tabs */}
       {categories.length > 0 && (
         <div className="px-5 mb-5">
           <div className="flex gap-2 overflow-x-auto pb-1">
@@ -226,13 +236,18 @@ export default function TableOrder({
         </div>
       )}
 
+      {/* Menu */}
       <main className="px-4">
         <div className="grid grid-cols-2 gap-4 max-w-2xl mx-auto">
           {visibleItems.map((item) => {
             const quantity = quantityFor(item.id);
             const cents = parsePriceToCents(item.price, rate);
+            const soldOut = !item.available;
             return (
-              <div key={item.id} className="bg-white rounded-3xl overflow-hidden shadow-sm flex flex-col">
+              <div
+                key={item.id}
+                className={`bg-white rounded-3xl overflow-hidden shadow-sm flex flex-col ${soldOut ? "opacity-60" : ""}`}
+              >
                 <div className="w-full aspect-square relative" style={{ background: "#ede9e3" }}>
                   {item.imageUrl ? (
                     // eslint-disable-next-line @next/next/no-img-element
@@ -247,6 +262,11 @@ export default function TableOrder({
                       {quantity}
                     </span>
                   )}
+                  {soldOut && (
+                    <span className="absolute inset-x-0 bottom-0 bg-gray-900/80 text-white text-[11px] font-bold text-center py-1">
+                      Sold out
+                    </span>
+                  )}
                 </div>
                 <div className="p-3 flex flex-col flex-1">
                   <p className="font-bold text-sm leading-tight text-gray-900">{item.name}</p>
@@ -258,10 +278,10 @@ export default function TableOrder({
                   )}
                   <button
                     onClick={() => addToCart(item)}
-                    disabled={!orderingEnabled}
+                    disabled={!orderingEnabled || soldOut}
                     className="mt-3 w-full py-2 rounded-xl bg-amber-500 hover:bg-amber-600 disabled:bg-gray-200 disabled:text-gray-400 text-white text-xs font-bold transition"
                   >
-                    {quantity > 0 ? "Add another" : "Add"}
+                    {soldOut ? "Unavailable" : quantity > 0 ? "Add another" : "Add"}
                   </button>
                 </div>
               </div>
@@ -274,44 +294,44 @@ export default function TableOrder({
         )}
       </main>
 
-      {/* My orders */}
-      {orders.length > 0 && (
+      {/* Shared table bill */}
+      {ticket && ticket.items.length > 0 && (
         <section className="px-4 mt-10 max-w-2xl mx-auto">
-          <h2 className="text-sm font-bold text-gray-500 uppercase tracking-wide mb-3">My orders</h2>
-          <div className="space-y-3">
-            {orders.map((order) => (
-              <div
-                key={order.id}
-                className={`bg-white rounded-2xl p-4 shadow-sm ${placedId === order.id ? "ring-2 ring-amber-400" : ""}`}
-              >
-                <div className="flex items-center justify-between">
-                  <p className="font-bold text-sm text-gray-900">Order #{order.id}</p>
-                  <span className={`text-[11px] font-bold px-2.5 py-1 rounded-full ${STATUS_STYLE[order.status]}`}>
-                    {STATUS_LABEL[order.status]}
-                  </span>
-                </div>
-                <ul className="mt-2 space-y-1">
-                  {order.items.map((item) => (
-                    <li key={item.id} className="flex justify-between text-xs text-gray-600">
-                      <span>
-                        {item.quantity} × {item.name}
-                      </span>
-                      <span>{formatUsd(item.unitPriceCents * item.quantity)}</span>
-                    </li>
-                  ))}
-                </ul>
-                <p className="mt-2 pt-2 border-t border-gray-100 text-sm font-bold text-gray-900 flex justify-between">
-                  <span>Total</span>
+          <div className="flex items-baseline justify-between mb-3">
+            <h2 className="text-sm font-bold text-gray-500 uppercase tracking-wide">
+              Your bill · #{ticket.id}
+            </h2>
+            <span className="text-[11px] font-bold text-amber-700 bg-white px-2.5 py-1 rounded-full shadow-sm">
+              {STATUS_LABEL[ticket.status]}
+            </span>
+          </div>
+          <div className="bg-white rounded-2xl p-4 shadow-sm">
+            <ul className="space-y-1">
+              {ticket.items.map((item) => (
+                <li key={item.id} className="flex justify-between text-xs text-gray-600">
                   <span>
-                    {formatUsd(order.totalCents)}
-                    <span className="text-gray-400 font-normal text-xs"> · {formatKhr(order.totalCents, rate)}</span>
+                    {item.quantity} × {item.name}
+                    {item.note && <span className="text-gray-400"> · {item.note}</span>}
                   </span>
-                </p>
-              </div>
-            ))}
+                  <span>{formatUsd(item.unitPriceCents * item.quantity)}</span>
+                </li>
+              ))}
+            </ul>
+            <p className="mt-3 pt-3 border-t border-gray-100 text-sm font-bold text-gray-900 flex justify-between">
+              <span>Total</span>
+              <span>
+                {formatUsd(ticket.totalCents)}
+                <span className="text-gray-400 font-normal text-xs"> · {formatKhr(ticket.totalCents, rate)}</span>
+              </span>
+            </p>
+            <p className="text-[11px] text-gray-400 mt-1">
+              Everything ordered at this table is on one bill. Ask staff to charge it when you are done.
+            </p>
           </div>
         </section>
       )}
+
+      <RestaurantFooter info={restaurant} />
 
       {/* Cart bar */}
       {orderingEnabled && totalQuantity > 0 && (
@@ -331,12 +351,18 @@ export default function TableOrder({
         </div>
       )}
 
+      {toast && (
+        <div className="fixed bottom-24 left-0 right-0 flex justify-center px-4">
+          <p className="bg-emerald-600 text-white text-sm font-semibold px-4 py-2.5 rounded-full shadow-lg">{toast}</p>
+        </div>
+      )}
+
       {/* Cart sheet */}
       {cartOpen && (
         <div className="fixed inset-0 z-50 flex items-end justify-center" style={{ background: "rgba(0,0,0,0.5)" }}>
           <div className="w-full sm:max-w-md bg-white rounded-t-3xl max-h-[85vh] flex flex-col">
             <div className="flex items-center justify-between px-5 pt-5 pb-3 border-b border-gray-100">
-              <h2 className="font-bold text-gray-900">Your order · Table {table.number}</h2>
+              <h2 className="font-bold text-gray-900">Add to bill · Table {table.number}</h2>
               <button onClick={() => setCartOpen(false)} className="w-8 h-8 rounded-full bg-gray-100 text-gray-500">
                 ✕
               </button>
@@ -367,7 +393,7 @@ export default function TableOrder({
                     </button>
                   </div>
                 </div>
-              ))}
+             ))}
 
               <div className="pt-2">
                 <label className="block text-xs font-semibold text-gray-500 mb-1">Note for the kitchen</label>
@@ -385,7 +411,7 @@ export default function TableOrder({
 
             <div className="px-5 py-4 border-t border-gray-100">
               <div className="flex items-center justify-between mb-3">
-                <span className="text-sm font-semibold text-gray-600">Total</span>
+                <span className="text-sm font-semibold text-gray-600">Adding to bill</span>
                 <span className="text-base font-black text-gray-900">
                   {formatUsd(totalCents)}
                   <span className="text-gray-400 font-normal text-xs"> · {formatKhr(totalCents, rate)}</span>
@@ -396,27 +422,9 @@ export default function TableOrder({
                 disabled={submitting}
                 className="w-full py-3.5 rounded-2xl bg-amber-500 hover:bg-amber-600 text-white font-bold text-sm disabled:opacity-50"
               >
-                {submitting ? "Sending…" : `Place order · ${formatUsd(totalCents)}`}
+                {submitting ? "Sending…" : `Add to bill · ${formatUsd(totalCents)}`}
               </button>
             </div>
-          </div>
-        </div>
-      )}
-
-      {placedId && (
-        <div className="fixed inset-0 z-50 flex items-center justify-center px-6" style={{ background: "rgba(0,0,0,0.5)" }}>
-          <div className="bg-white rounded-3xl px-6 py-8 text-center max-w-xs w-full">
-            <div className="text-4xl mb-3">✅</div>
-            <h2 className="text-lg font-bold text-gray-900">Order sent</h2>
-            <p className="text-gray-500 text-sm mt-2">
-              Order #{placedId} is with the kitchen. You can follow its status below.
-            </p>
-            <button
-              onClick={() => setPlacedId(null)}
-              className="mt-5 w-full py-3 rounded-2xl bg-gray-900 text-white text-sm font-semibold"
-            >
-              Back to menu
-            </button>
           </div>
         </div>
       )}

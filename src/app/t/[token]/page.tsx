@@ -5,6 +5,7 @@ import TableOrder from "@/components/TableOrder";
 import { hasDatabase } from "@/db";
 import { getTableByToken } from "@/lib/orders";
 import { khrPerUsd } from "@/lib/money";
+import { getRestaurant } from "@/lib/store";
 
 export const dynamic = "force-dynamic";
 
@@ -31,5 +32,14 @@ export default async function TablePage({ params }: { params: Promise<{ token: s
   const table = await getTableByToken(token);
   if (!table) notFound();
 
-  return <TableOrder table={{ id: table.id, number: table.number, token: table.token }} rate={khrPerUsd()} orderingEnabled />;
+  const restaurant = await getRestaurant().catch(() => null);
+
+  return (
+    <TableOrder
+      table={{ id: table.id, number: table.number, token: table.token }}
+      restaurant={restaurant}
+      rate={khrPerUsd()}
+      orderingEnabled
+    />
+  );
 }

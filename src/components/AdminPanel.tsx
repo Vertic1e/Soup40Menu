@@ -28,6 +28,8 @@ export default function AdminPanel({ info, categories, menuItems, onClose, onRef
     telegramUrl: info?.telegramUrl ?? "",
     locationUrl: info?.locationUrl ?? "",
     wifiPassword: info?.wifiPassword ?? "",
+    logoUrl: info?.logoUrl ?? "",
+    footerNote: info?.footerNote ?? "",
   });
 
   // Category form
@@ -195,6 +197,31 @@ export default function AdminPanel({ info, categories, menuItems, onClose, onRef
     reader.readAsDataURL(file);
   }
 
+  /** Logo: downscale to max 400px, keep PNG transparency when possible. */
+  function handleLogoUpload(e: React.ChangeEvent<HTMLInputElement>) {
+    const file = e.target.files?.[0];
+    e.target.value = "";
+    if (!file) return;
+    const reader = new FileReader();
+    reader.onload = () => {
+      const img = new Image();
+      img.onload = () => {
+        const MAX = 400;
+        const scale = Math.min(1, MAX / Math.max(img.width, img.height));
+        const canvas = document.createElement("canvas");
+        canvas.width = Math.max(1, Math.round(img.width * scale));
+        canvas.height = Math.max(1, Math.round(img.height * scale));
+        const ctx = canvas.getContext("2d");
+        if (!ctx) return;
+        ctx.drawImage(img, 0, 0, canvas.width, canvas.height);
+        const isPng = file.type === "image/png";
+        setResForm((f) => ({ ...f, logoUrl: canvas.toDataURL(isPng ? "image/png" : "image/jpeg", 0.9) }));
+      };
+      img.src = reader.result as string;
+    };
+    reader.readAsDataURL(file);
+  }
+
   function startEditItem(item: MenuItem) {
     setEditingItem(item);
     setItemForm({
@@ -273,6 +300,47 @@ export default function AdminPanel({ info, categories, menuItems, onClose, onRef
                 <label className={labelClass}>WiFi Password</label>
                 <input className={inputClass} value={resForm.wifiPassword} onChange={(e) => setResForm({ ...resForm, wifiPassword: e.target.value })} placeholder="wifi password" />
               </div>
+
+              <div>
+                <label className={labelClass}>Logo (top of the customer page)</label>
+                <div className="flex items-center gap-3">
+                  <div className="w-16 h-16 rounded-2xl bg-gray-50 border border-gray-200 flex items-center justify-center overflow-hidden">
+                    {resForm.logoUrl ? (
+                      // eslint-disable-next-line @next/next/no-img-element
+                      <img src={resForm.logoUrl} alt="Logo" className="w-full h-full object-contain" />
+                    ) : (
+                      <span className="text-gray-300 text-2xl">🖼️</span>
+                    )}
+                  </div>
+                  <div className="flex flex-col gap-1">
+                    <label className="px-3 py-2 rounded-xl bg-gray-100 text-xs font-semibold text-gray-700 cursor-pointer text-center">
+                      Upload logo
+                      <input type="file" accept="image/*" onChange={handleLogoUpload} className="hidden" />
+                    </label>
+                    {resForm.logoUrl && (
+                      <button
+                        type="button"
+                        onClick={() => setResForm((f) => ({ ...f, logoUrl: "" }))}
+                        className="text-[11px] text-red-500 font-semibold"
+                      >
+                        Remove
+                      </button>
+                    )}
+                  </div>
+                </div>
+              </div>
+
+              <div>
+                <label className={labelClass}>Footer text (bottom of the customer page)</label>
+                <textarea
+                  className={inputClass}
+                  rows={3}
+                  value={resForm.footerNote}
+                  onChange={(e) => setResForm({ ...resForm, footerNote: e.target.value })}
+                  placeholder="Open 7am – 9pm · #12 Street 271, Phnom Penh · Thank you!"
+                />
+              </div>
+
               <button className={btnPrimary} disabled={saving} onClick={saveRestaurantInfo}>
                 {saving ? "Saving…" : "Save Info"}
               </button>

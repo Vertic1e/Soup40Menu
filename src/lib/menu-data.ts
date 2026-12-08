@@ -13,6 +13,8 @@ type RawRestaurant = {
   telegramUrl?: string | null;
   locationUrl?: string | null;
   wifiPassword?: string | null;
+  logoUrl?: string | null;
+  footerNote?: string | null;
 };
 
 type RawCategory = {
@@ -52,6 +54,8 @@ export function staticRestaurantInfo(): RestaurantInfo | null {
     telegramUrl: restaurant.telegramUrl ?? null,
     locationUrl: restaurant.locationUrl ?? null,
     wifiPassword: restaurant.wifiPassword ?? null,
+    logoUrl: restaurant.logoUrl ?? null,
+    footerNote: restaurant.footerNote ?? null,
     updatedAt: null,
   };
 }

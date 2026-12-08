@@ -9,7 +9,7 @@ import {
   restaurantTables as tablesTable,
 } from "@/db/schema";
 import { khrPerUsd, parsePriceToCents } from "@/lib/money";
-import { ORDER_SCHEMA_SQL } from "@/lib/schema-sql";
+import { ensureSchemaReady } from "@/lib/schema-ready";
 
 export type OrderStatus = "open" | "served" | "paid" | "cancelled";
 
@@ -41,26 +41,6 @@ export type OrderView = {
 
 export type TableView = { id: number; number: string; token: string; sortOrder: number };
 
-/**
- * Creates any missing tables once per server process. Deployments that were set
- * up before ordering existed pick up the new tables automatically — nobody has
- * to remember a migration.
- */
-let schemaReady: Promise<void> | null = null;
-
-async function ready(): Promise<void> {
-  if (!schemaReady) {
-    schemaReady = getDb()
-      .execute(sql.raw(ORDER_SCHEMA_SQL))
-      .then(() => undefined)
-      .catch((error) => {
-        schemaReady = null;
-        throw error;
-      });
-  }
-  return schemaReady;
-}
-
 export function makeToken(length = 8): string {
   const alphabet = "abcdefghjkmnpqrstuvwxyz23456789";
   const bytes = randomBytes(length);
@@ -72,7 +52,7 @@ export function makeToken(length = 8): string {
 /* ------------------------------------------------------------------ tables */
 
 export async function listTables(): Promise<TableView[]> {
-  await ready();
+  await ensureSchemaReady();
   return getDb()
     .select({
       id: tablesTable.id,
@@ -85,7 +65,7 @@ export async function listTables(): Promise<TableView[]> {
 }
 
 export async function getTableByToken(token: string): Promise<TableView | null> {
-  await ready();
+  await ensureSchemaReady();
   const [row] = await getDb()
     .select({
       id: tablesTable.id,
@@ -101,7 +81,7 @@ export async function getTableByToken(token: string): Promise<TableView | null> 
 
 /** Creates tables 1…count when the restaurant has none yet. */
 export async function ensureTables(count = 10): Promise<number> {
-  await ready();
+  await ensureSchemaReady();
   const db = getDb();
   const [{ count: existing }] = await db
     .select({ count: sql<number>`count(*)::int` })
@@ -119,7 +99,7 @@ export async function ensureTables(count = 10): Promise<number> {
 }
 
 export async function createTable(number: string): Promise<TableView> {
-  await ready();
+  await ensureSchemaReady();
   const db = getDb();
   const [{ max }] = await db
     .select({ max: sql<number>`coalesce(max(sort_order), -1)` })
@@ -137,7 +117,7 @@ export async function createTable(number: string): Promise<TableView> {
 }
 
 export async function deleteTable(id: number): Promise<void> {
-  await ready();
+  await ensureSchemaReady();
   await getDb().delete(tablesTable).where(eq(tablesTable.id, id));
 }
 
@@ -236,7 +216,7 @@ export async function listOrders(options: {
   customerToken?: string;
   limit?: number;
 } = {}): Promise<OrderView[]> {
-  await ready();
+  await ensureSchemaReady();
   const conditions = [];
   if (options.status === "active") conditions.push(inArray(ordersTable.status, ["open", "served"]));
   else if (options.status) conditions.push(eq(ordersTable.status, options.status));
@@ -255,7 +235,7 @@ export async function listOrders(options: {
 }
 
 export async function getOrder(id: number): Promise<OrderView | null> {
-  await ready();
+  await ensureSchemaReady();
   const rows = await getDb()
     .select(orderSelect)
     .from(ordersTable)
@@ -268,13 +248,34 @@ export async function getOrder(id: number): Promise<OrderView | null> {
 
 export type NewOrderItem = { menuItemId: number; quantity: number; note?: string | null };
 
+/**
+ * The open ticket ("order ticket") of a table: every order from that table is
+ * added to the same bill until staff charge it.
+ */
+export async function getActiveTicket(tableId: number): Promise<OrderView | null> {
+  await ensureSchemaReady();
+  const rows = await getDb()
+    .select(orderSelect)
+    .from(ordersTable)
+    .innerJoin(tablesTable, eq(tablesTable.id, ordersTable.tableId))
+    .where(and(eq(ordersTable.tableId, tableId), inArray(ordersTable.status, ["open", "served"])))
+    .orderBy(desc(ordersTable.id))
+    .limit(1);
+  const [ticket] = await hydrate(rows);
+  return ticket ?? null;
+}
+
+/**
+ * Adds items to the table's open ticket, opening a new one when the table has
+ * none (i.e. after the previous customer paid).
+ */
 export async function createOrder(input: {
   tableId: number;
   customerToken: string;
   note?: string | null;
   items: NewOrderItem[];
-}): Promise<OrderView> {
-  await ready();
+}): Promise<{ order: OrderView; appended: boolean }> {
+  await ensureSchemaReady();
   const db = getDb();
   const ids = [...new Set(input.items.map((item) => item.menuItemId))];
   if (ids.length === 0) throw new Error("No items in order");
@@ -287,49 +288,63 @@ export async function createOrder(input: {
   const byId = new Map(menu.map((item) => [item.id, item]));
   const rate = khrPerUsd();
 
-  const [order] = await db
-    .insert(ordersTable)
-    .values({
-      tableId: input.tableId,
-      customerToken: input.customerToken,
-      note: input.note ?? null,
-      exchangeRate: rate,
-      totalCents: 0,
-      status: "open",
-    })
-    .returning({ id: ordersTable.id });
-
   const values = input.items.flatMap((item) => {
     const menuItem = byId.get(item.menuItemId);
     if (!menuItem || !menuItem.available) return [];
     const quantity = Math.max(1, Math.min(99, Math.trunc(item.quantity)));
+    const note = (item.note ?? input.note ?? "").trim();
     return [{
-      orderId: order.id,
       menuItemId: menuItem.id,
       name: menuItem.name,
       unitPriceCents: parsePriceToCents(menuItem.price, rate),
       quantity,
-      note: item.note?.trim() ? item.note.trim() : null,
+      note: note ? note.slice(0, 200) : null,
     }];
   });
 
-  if (values.length === 0) {
-    await db.delete(ordersTable).where(eq(ordersTable.id, order.id));
-    throw new Error("None of those items are available");
+  if (values.length === 0) throw new Error("None of those items are available");
+
+  const active = await getActiveTicket(input.tableId);
+  const appended = Boolean(active);
+
+  let orderId = active?.id;
+  if (!orderId) {
+    const [created] = await db
+      .insert(ordersTable)
+      .values({
+        tableId: input.tableId,
+        customerToken: input.customerToken,
+        note: input.note?.slice(0, 300) ?? null,
+        exchangeRate: rate,
+        totalCents: 0,
+        status: "open",
+      })
+      .returning({ id: ordersTable.id });
+    orderId = created.id;
+  } else {
+    await db.update(ordersTable).set({ updatedAt: new Date() }).where(eq(ordersTable.id, orderId));
   }
 
-  await db.insert(orderItemsTable).values(values);
-  await recomputeTotal(order.id);
+  await db.insert(orderItemsTable).values(values.map((value) => ({ ...value, orderId })));
+  await recomputeTotal(orderId);
 
-  const created = await getOrder(order.id);
-  return created as OrderView;
+  return { order: (await getOrder(orderId)) as OrderView, appended };
+}
+
+/** Staff adding dishes to a table, opening a ticket if the table has none. */
+export async function addItemsToTable(
+  tableId: number,
+  items: NewOrderItem[],
+  note?: string | null,
+): Promise<{ order: OrderView; appended: boolean }> {
+  return createOrder({ tableId, customerToken: "staff", note: note ?? null, items });
 }
 
 export async function addOrderItem(
   orderId: number,
   item: { menuItemId: number; quantity: number; note?: string | null },
 ): Promise<void> {
-  await ready();
+  await ensureSchemaReady();
   const db = getDb();
   const [menuItem] = await db
     .select({ id: menuItemsTable.id, name: menuItemsTable.name, price: menuItemsTable.price })
@@ -355,7 +370,7 @@ export async function updateOrderItem(
   itemId: number,
   changes: { quantity?: number; note?: string | null },
 ): Promise<void> {
-  await ready();
+  await ensureSchemaReady();
   const db = getDb();
   const patch: { quantity?: number; note?: string | null } = {};
   if (typeof changes.quantity === "number") {
@@ -371,7 +386,7 @@ export async function updateOrderItem(
 }
 
 export async function removeOrderItem(orderId: number, itemId: number): Promise<void> {
-  await ready();
+  await ensureSchemaReady();
   await getDb()
     .delete(orderItemsTable)
     .where(and(eq(orderItemsTable.id, itemId), eq(orderItemsTable.orderId, orderId)));
@@ -379,7 +394,7 @@ export async function removeOrderItem(orderId: number, itemId: number): Promise<
 }
 
 export async function countOrderItems(orderId: number): Promise<number> {
-  await ready();
+  await ensureSchemaReady();
   const [row] = await getDb()
     .select({ count: sql<number>`coalesce(sum(quantity), 0)::int` })
     .from(orderItemsTable)
@@ -392,7 +407,7 @@ export async function setOrderStatus(
   status: OrderStatus,
   payment?: { currency: "USD" | "KHR"; amountCents: number },
 ): Promise<OrderView | null> {
-  await ready();
+  await ensureSchemaReady();
   const db = getDb();
   const patch: Partial<typeof ordersTable.$inferInsert> = { status, updatedAt: new Date() };
 
@@ -415,7 +430,7 @@ export async function setOrderStatus(
 
 /** Today's takings, for the admin dashboard header. */
 export async function salesSummary(): Promise<{ paidToday: number; open: number; activeTables: number }> {
-  await ready();
+  await ensureSchemaReady();
   const db = getDb();
   const [paid] = await db
     .select({
@@ -442,7 +457,7 @@ export async function salesSummary(): Promise<{ paidToday: number; open: number;
 
 /** Orders still open on a table (used to warn before clearing a table). */
 export async function tableHasOpenOrders(tableId: number): Promise<boolean> {
-  await ready();
+  await ensureSchemaReady();
   const [row] = await getDb()
     .select({ count: sql<number>`count(*)::int` })
     .from(ordersTable)

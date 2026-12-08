@@ -12,8 +12,14 @@ create table if not exists restaurant_info (
   telegram_url text,
   location_url text,
   wifi_password text,
+  logo_url text,
+  footer_note text,
   updated_at timestamp default now()
 );
+
+-- upgrade path for databases created before branding existed
+alter table restaurant_info add column if not exists logo_url text;
+alter table restaurant_info add column if not exists footer_note text;
 
 create table if not exists categories (
   id serial primary key,
@@ -73,6 +79,20 @@ create table if not exists order_items (
 create index if not exists orders_status_idx on orders (status);
 create index if not exists orders_table_idx on orders (table_id);
 create index if not exists order_items_order_idx on order_items (order_id);
+`;
+
+/**
+ * Column upgrades for databases created by an older version. Guarded so it is a
+ * no-op when the menu tables do not exist yet (fresh deploy).
+ */
+export const UPGRADE_SQL = `
+do $$
+begin
+  if exists (select 1 from information_schema.tables where table_schema = 'public' and table_name = 'restaurant_info') then
+    alter table restaurant_info add column if not exists logo_url text;
+    alter table restaurant_info add column if not exists footer_note text;
+  end if;
+end $$;
 `;
 
 export const SCHEMA_SQL = MENU_SCHEMA_SQL + "\n" + ORDER_SCHEMA_SQL;
