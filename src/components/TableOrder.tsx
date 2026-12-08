@@ -5,7 +5,14 @@ import type { Category, MenuItem, RestaurantInfo } from "@/types/menu";
 import { formatKhr, formatUsd, parsePriceToCents } from "@/lib/money";
 import RestaurantFooter from "@/components/RestaurantFooter";
 
-type TicketItem = { id: number; name: string; quantity: number; unitPriceCents: number; note: string | null };
+type TicketItem = {
+  id: number;
+  name: string;
+  quantity: number;
+  unitPriceCents: number;
+  note: string | null;
+  servedAt: string | null;
+};
 type Ticket = {
   id: number;
   status: "open" | "served" | "paid" | "cancelled";
@@ -314,12 +321,15 @@ export default function TableOrder({
           <div className="bg-white rounded-2xl p-4 shadow-sm">
             <ul className="space-y-1">
               {ticket.items.map((item) => (
-                <li key={item.id} className="flex justify-between text-xs text-gray-600">
-                  <span>
+                <li key={item.id} className="flex justify-between items-baseline gap-2 text-xs">
+                  <span className={item.servedAt ? "text-gray-400" : "text-gray-700"}>
                     {item.quantity} × {item.name}
                     {item.note && <span className="text-gray-400"> · {item.note}</span>}
+                    {item.servedAt && <span className="ml-1.5 text-[10px] font-bold text-emerald-600">✓ served</span>}
                   </span>
-                  <span>{formatUsd(item.unitPriceCents * item.quantity)}</span>
+                  <span className={item.servedAt ? "text-gray-400" : "text-gray-600"}>
+                    {formatUsd(item.unitPriceCents * item.quantity)}
+                  </span>
                 </li>
               ))}
             </ul>

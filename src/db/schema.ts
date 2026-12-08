@@ -91,5 +91,7 @@ export const orderItems = pgTable("order_items", {
   note: text("note"),
   /** who put the line on the bill: "customer" (QR order) or "staff" */
   source: text("source").notNull().default("customer"),
+  /** when the kitchen marked this line as served (null = still pending) */
+  servedAt: timestamp("served_at"),
   createdAt: timestamp("created_at").defaultNow(),
 });

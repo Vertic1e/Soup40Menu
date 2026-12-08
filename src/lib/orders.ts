@@ -1,5 +1,5 @@
 import { randomBytes } from "node:crypto";
-import { and, asc, desc, eq, inArray, ne, sql } from "drizzle-orm";
+import { and, asc, desc, eq, inArray, isNull, ne, sql } from "drizzle-orm";
 
 import { getDb } from "@/db";
 import {
@@ -22,6 +22,8 @@ export type OrderItemView = {
   note: string | null;
   /** "customer" for QR orders, "staff" for dishes added from the board */
   source: string;
+  /** null until the kitchen marks this line served */
+  servedAt: string | null;
 };
 
 export type OrderView = {
@@ -175,6 +177,7 @@ async function hydrate(rows: OrderRow[]): Promise<OrderView[]> {
       quantity: item.quantity,
       note: item.note,
       source: item.source ?? "customer",
+      servedAt: toIso(item.servedAt),
     });
     byOrder.set(item.orderId, list);
   }
@@ -331,6 +334,7 @@ export async function createOrder(input: {
   const source = input.customerToken === "staff" ? "staff" : "customer";
   await db.insert(orderItemsTable).values(values.map((value) => ({ ...value, orderId, source })));
   await recomputeTotal(orderId);
+  await syncServedStatus(orderId);
 
   return { order: (await getOrder(orderId)) as OrderView, appended };
 }
@@ -368,26 +372,64 @@ export async function addOrderItem(
     source: "staff",
   });
   await recomputeTotal(orderId);
+  await syncServedStatus(orderId);
 }
 
 export async function updateOrderItem(
   orderId: number,
   itemId: number,
-  changes: { quantity?: number; note?: string | null },
+  changes: { quantity?: number; note?: string | null; served?: boolean },
 ): Promise<void> {
   await ensureSchemaReady();
   const db = getDb();
-  const patch: { quantity?: number; note?: string | null } = {};
+  const patch: { quantity?: number; note?: string | null; servedAt?: Date | null } = {};
   if (typeof changes.quantity === "number") {
     patch.quantity = Math.max(1, Math.min(99, Math.trunc(changes.quantity)));
   }
   if (changes.note !== undefined) patch.note = changes.note?.trim() || null;
+  if (typeof changes.served === "boolean") patch.servedAt = changes.served ? new Date() : null;
   if (Object.keys(patch).length === 0) return;
   await db
     .update(orderItemsTable)
     .set(patch)
     .where(and(eq(orderItemsTable.id, itemId), eq(orderItemsTable.orderId, orderId)));
   await recomputeTotal(orderId);
+  await syncServedStatus(orderId);
+}
+
+/**
+ * The bill's status follows its lines: fully served → "served", anything still
+ * pending → back to "open". Paid and cancelled bills are left alone.
+ */
+async function syncServedStatus(orderId: number): Promise<void> {
+  const db = getDb();
+  const [counts] = await db
+    .select({
+      total: sql<number>`count(*)::int`,
+      pending: sql<number>`count(*) filter (where ${orderItemsTable.servedAt} is null)::int`,
+    })
+    .from(orderItemsTable)
+    .where(eq(orderItemsTable.orderId, orderId));
+
+  const [order] = await db
+    .select({ status: ordersTable.status })
+    .from(ordersTable)
+    .where(eq(ordersTable.id, orderId))
+    .limit(1);
+  if (!order || (order.status !== "open" && order.status !== "served")) return;
+
+  const allServed = Number(counts?.total ?? 0) > 0 && Number(counts?.pending ?? 0) === 0;
+  if (allServed && order.status !== "served") {
+    await db
+      .update(ordersTable)
+      .set({ status: "served", servedAt: new Date(), updatedAt: new Date() })
+      .where(eq(ordersTable.id, orderId));
+  } else if (!allServed && order.status === "served") {
+    await db
+      .update(ordersTable)
+      .set({ status: "open", servedAt: null, updatedAt: new Date() })
+      .where(eq(ordersTable.id, orderId));
+  }
 }
 
 export async function removeOrderItem(orderId: number, itemId: number): Promise<void> {
@@ -427,6 +469,16 @@ export async function setOrderStatus(
     patch.paidAt = null;
     patch.paidCurrency = null;
     patch.paidAmountCents = null;
+  }
+
+  if (status === "served") {
+    await db
+      .update(orderItemsTable)
+      .set({ servedAt: new Date() })
+      .where(and(eq(orderItemsTable.orderId, id), isNull(orderItemsTable.servedAt)));
+  }
+  if (status === "open") {
+    await db.update(orderItemsTable).set({ servedAt: null }).where(eq(orderItemsTable.orderId, id));
   }
 
   await db.update(ordersTable).set(patch).where(eq(ordersTable.id, id));

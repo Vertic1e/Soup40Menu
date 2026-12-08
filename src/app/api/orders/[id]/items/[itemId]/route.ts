@@ -26,7 +26,11 @@ export async function PATCH(
   const checked = await guard(orderId);
   if (checked.error) return checked.error;
 
-  const body = (await req.json().catch(() => ({}))) as { quantity?: number; note?: string | null };
+  const body = (await req.json().catch(() => ({}))) as {
+    quantity?: number;
+    note?: string | null;
+    served?: boolean;
+  };
 
   try {
     if (typeof body.quantity === "number" && body.quantity < 1) {

@@ -240,6 +240,32 @@ from their phone: a two-tone chime played twice, a short buzz on phones, and a
   sits there silently.
 - The chime is generated with the Web Audio API, so there is no sound file to
   host and nothing to load over the network.
+- It rings from the admin **layout**, so it works on every admin page — bills,
+  menu editor, sales, tables — not only the board. The receipt page stays quiet.
+- A small **🔔 Tap for sound** button sits in the bottom-left corner while the
+  browser is still blocking audio. If it never goes away on your phone, the
+  browser (or an in-app preview frame) refuses to play; open the site directly
+  in Safari/Chrome and tap once.
+- If a message is missed, every new line is still visible: pending dishes show
+  in bold with an empty circle, served ones with a green tick (see below).
+
+### Serving dishes one by one
+
+A bill no longer has a single "served" switch — each line does.
+
+- On the board, every dish on a bill has a circle: **tap it** to mark that dish
+  served (green tick, struck through), tap again to undo. The bill header shows
+  `2/5 served`, so you can see at a glance which dishes are still in the kitchen.
+- **✓ All served** marks every line at once. The bill's own status follows the
+  lines automatically: all served → `served`, anything pending → back to `open`.
+  Charging still settles the whole bill.
+- Guests see it too: their bill on `/t/<table-token>` marks each dish
+  `✓ served` as it comes out, so they know what is still coming.
+
+Behind it: `order_items.served_at`, toggled with
+`PATCH /api/orders/<id>/items/<itemId>` and `{ "served": true }` (admin cookie
+required). New lines — from the customer or from staff — arrive unserved and put
+a fully-served bill back to `open`.
 
 ### Branding the customer view
 
