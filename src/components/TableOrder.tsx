@@ -246,7 +246,7 @@ export default function TableOrder({
             return (
               <div
                 key={item.id}
-                className={`bg-white rounded-3xl overflow-hidden shadow-sm flex flex-col ${soldOut ? "opacity-60" : ""}`}
+                className={`bg-white rounded-3xl overflow-hidden shadow-sm flex flex-col h-full ${soldOut ? "opacity-60" : ""}`}
               >
                 <div className="w-full aspect-square relative" style={{ background: "#ede9e3" }}>
                   {item.imageUrl ? (
@@ -269,17 +269,22 @@ export default function TableOrder({
                   )}
                 </div>
                 <div className="p-3 flex flex-col flex-1">
-                  <p className="font-bold text-sm leading-tight text-gray-900">{item.name}</p>
-                  {cents > 0 && (
-                    <p className="text-amber-700 font-semibold text-xs mt-1">
-                      {formatUsd(cents)}
-                      <span className="text-gray-400 font-normal"> · {formatKhr(cents, rate)}</span>
-                    </p>
-                  )}
+                  <p className="font-bold text-sm leading-tight text-gray-900 line-clamp-2 min-h-[2.5rem]">
+                    {item.name}
+                  </p>
+                  <p className="text-amber-700 font-semibold text-xs mt-1 min-h-[1rem]">
+                    {cents > 0 && (
+                      <>
+                        {formatUsd(cents)}
+                        <span className="text-gray-400 font-normal"> · {formatKhr(cents, rate)}</span>
+                      </>
+                    )}
+                  </p>
                   <button
                     onClick={() => addToCart(item)}
                     disabled={!orderingEnabled || soldOut}
-                    className="mt-3 w-full py-2 rounded-xl bg-amber-500 hover:bg-amber-600 disabled:bg-gray-200 disabled:text-gray-400 text-white text-xs font-bold transition"
+                    className="mt-auto pt-0 w-full h-9 rounded-xl bg-amber-500 hover:bg-amber-600 disabled:bg-gray-200 disabled:text-gray-400 text-white text-xs font-bold transition"
+                    style={{ marginTop: "auto" }}
                   >
                     {soldOut ? "Unavailable" : quantity > 0 ? "Add another" : "Add"}
                   </button>

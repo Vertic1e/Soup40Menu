@@ -1,8 +1,9 @@
 "use client";
 
-import { useCallback, useEffect, useMemo, useState } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import type { Category, MenuItem } from "@/types/menu";
-import { changeCents, formatKhr, formatUsd, khrToUsdCents, parsePriceToCents, usdCentsToKhr } from "@/lib/money";
+import { formatKhr, formatUsd, parsePriceToCents } from "@/lib/money";
+import { playChime, unlockAudio } from "@/lib/chime";
 
 type OrderItem = { id: number; name: string; quantity: number; unitPriceCents: number; note: string | null };
 type Order = {
@@ -48,6 +49,9 @@ export default function AdminOrders({ rate }: { rate: number }) {
   const [soldOutOpen, setSoldOutOpen] = useState(false);
   const [confirmAction, setConfirmAction] = useState<{ title: string; body: string; run: () => Promise<void> } | null>(null);
   const [busy, setBusy] = useState(false);
+  const [soundOn, setSoundOn] = useState(true);
+  const [alert, setAlert] = useState<string | null>(null);
+  const signatureRef = useRef<string | null>(null);
 
   const load = useCallback(async () => {
     try {
@@ -57,9 +61,33 @@ export default function AdminOrders({ rate }: { rate: number }) {
         return;
       }
       const data = await res.json();
-      setOrders(data.orders ?? []);
+      const next: Order[] = data.orders ?? [];
+      setOrders(next);
       if (data.summary) setSummary(data.summary);
       setError(null);
+
+      // A bill is "new activity" when a table opens a bill or a line is added.
+      const live = next.filter((order) => order.status === "open" || order.status === "served");
+      const signature = live.map((order) => `${order.id}:${order.items.length}`).join("|");
+      const previous = signatureRef.current;
+      signatureRef.current = signature;
+
+      if (previous !== null && previous !== signature) {
+        const previousMap = new Map<number, number>();
+        for (const entry of previous.split("|").filter(Boolean)) {
+          const [id, lines] = entry.split(":").map(Number);
+          previousMap.set(id, lines);
+        }
+        const changed = live.find((order) => (previousMap.get(order.id) ?? 0) < order.items.length);
+        if (changed) {
+          setAlert(
+            previousMap.has(changed.id)
+              ? `New items · Table ${changed.tableNumber}`
+              : `New order · Table ${changed.tableNumber}`,
+          );
+          if (localStorage.getItem("menu_sound") !== "off") playChime();
+        }
+      }
     } catch {
       setError("Could not load the board — retrying…");
     } finally {
@@ -86,7 +114,14 @@ export default function AdminOrders({ rate }: { rate: number }) {
   useEffect(() => {
     loadTables();
     loadMenu();
+    setSoundOn(localStorage.getItem("menu_sound") !== "off");
   }, [loadTables, loadMenu]);
+
+  useEffect(() => {
+    if (!alert) return;
+    const timer = setTimeout(() => setAlert(null), 4000);
+    return () => clearTimeout(timer);
+  }, [alert]);
 
   useEffect(() => {
     const timer = setInterval(load, 5000);
@@ -207,23 +242,38 @@ export default function AdminOrders({ rate }: { rate: number }) {
     <div className="min-h-screen pb-16" style={{ background: "#f5f0eb" }}>
       <header className="sticky top-0 z-20 backdrop-blur bg-[#f5f0eb]/90 border-b border-black/5">
         <div className="max-w-3xl mx-auto px-4 pt-4 pb-2">
-          <div className="flex items-center justify-between">
-            <div>
+          <div className="flex items-start justify-between gap-2">
+            <div className="shrink-0">
               <h1 className="text-xl font-black text-gray-900">Bills</h1>
               <p className="text-[11px] text-gray-500">Live · 1 USD = {rate.toLocaleString("en-US")} ៛</p>
             </div>
-            <div className="flex gap-2">
+            <div className="flex flex-wrap justify-end gap-1.5">
+              <button
+                onClick={() => {
+                  const next = !soundOn;
+                  setSoundOn(next);
+                  localStorage.setItem("menu_sound", next ? "on" : "off");
+                  if (next) {
+                    unlockAudio();
+                    playChime();
+                  }
+                }}
+                title={soundOn ? "Alert sound on" : "Alert sound off"}
+                className="px-3 py-2 rounded-xl bg-white text-xs font-semibold text-gray-700 shadow-sm"
+              >
+                {soundOn ? "🔔" : "🔕"}
+              </button>
               <button
                 onClick={() => setSoldOutOpen(true)}
-                className="px-3 py-2 rounded-xl bg-white text-xs font-semibold text-gray-700 shadow-sm"
+                className="px-2.5 py-2 rounded-xl bg-white text-xs font-semibold text-gray-700 shadow-sm"
               >
                 Sold out
               </button>
+              <a href="/admin/analytics" className="px-3 py-2 rounded-xl bg-white text-xs font-semibold text-gray-700 shadow-sm">
+                Sales
+              </a>
               <a href="/admin/tables" className="px-3 py-2 rounded-xl bg-white text-xs font-semibold text-gray-700 shadow-sm">
                 Tables
-              </a>
-              <a href="/" className="px-3 py-2 rounded-xl bg-white text-xs font-semibold text-gray-700 shadow-sm">
-                Menu
               </a>
             </div>
           </div>
@@ -393,13 +443,24 @@ export default function AdminOrders({ rate }: { rate: number }) {
         )}
       </main>
 
+      {alert && (
+        <div className="fixed top-3 left-0 right-0 z-[70] flex justify-center px-4">
+          <p className="bg-amber-500 text-white text-sm font-bold px-4 py-2.5 rounded-full shadow-lg">
+            🔔 {alert}
+          </p>
+        </div>
+      )}
+
       {payOrder && (
         <PaymentSheet
           order={payOrder}
           rate={rate}
           onClose={() => setPayOrder(null)}
-          onPaid={async (payment) => {
-            const updated = await patchOrder(payOrder.id, { status: "paid", payment });
+          onPaid={async () => {
+            const updated = await patchOrder(payOrder.id, {
+              status: "paid",
+              payment: { currency: "USD", amountCents: payOrder.totalCents },
+            });
             setPayOrder(null);
             if (updated) window.open(`/admin/receipt/${updated.id}`, "_blank", "noopener");
           }}
@@ -482,25 +543,14 @@ function PaymentSheet({
   order: Order;
   rate: number;
   onClose: () => void;
-  onPaid: (payment: { currency: "USD" | "KHR"; amountCents: number }) => Promise<void>;
+  onPaid: () => Promise<void>;
 }) {
-  const [currency, setCurrency] = useState<"USD" | "KHR">("USD");
-  const [tendered, setTendered] = useState("");
   const [busy, setBusy] = useState(false);
-
-  const totalKhr = usdCentsToKhr(order.totalCents, rate);
-  const entered = Number(tendered.replace(/,/g, "")) || 0;
-  const tenderedCents = currency === "USD" ? Math.round(entered * 100) : khrToUsdCents(entered, rate);
-  const change = changeCents(order.totalCents, { currency, tendered: entered }, rate);
-  const short = tenderedCents > 0 && tenderedCents < order.totalCents;
 
   async function confirm() {
     setBusy(true);
     try {
-      await onPaid({
-        currency,
-        amountCents: entered > 0 ? Math.max(order.totalCents, tenderedCents) : order.totalCents,
-      });
+      await onPaid();
     } finally {
       setBusy(false);
     }
@@ -513,81 +563,27 @@ function PaymentSheet({
           <h3 className="font-bold text-gray-900">Charge · Table {order.tableNumber}</h3>
           <button onClick={onClose} className="w-8 h-8 rounded-full bg-gray-100 text-gray-500">✕</button>
         </div>
-        <p className="text-[11px] text-gray-400 mt-0.5">Bill #{order.id} · {order.items.length} lines</p>
+        <p className="text-[11px] text-gray-400 mt-0.5">Bill #{order.id}</p>
 
-        <div className="mt-4 rounded-2xl bg-gray-50 p-4 text-center">
+        <div className="mt-4 rounded-2xl bg-gray-50 p-5 text-center">
           <p className="text-[11px] uppercase tracking-wide text-gray-400 font-bold">Total due</p>
-          <p className="text-3xl font-black text-gray-900">{formatUsd(order.totalCents)}</p>
-          <p className="text-sm text-gray-500">{formatKhr(order.totalCents, rate)}</p>
+          <p className="text-4xl font-black text-gray-900 leading-tight">{formatUsd(order.totalCents)}</p>
+          <p className="text-base text-gray-500">{formatKhr(order.totalCents, rate)}</p>
         </div>
 
-        <div className="flex gap-2 mt-4">
-          {(["USD", "KHR"] as const).map((option) => (
-            <button
-              key={option}
-              onClick={() => {
-                setCurrency(option);
-                setTendered("");
-              }}
-              className={`flex-1 py-2.5 rounded-xl text-sm font-bold ${
-                currency === option ? "bg-gray-900 text-white" : "bg-gray-100 text-gray-600"
-              }`}
-            >
-              {option === "USD" ? "Dollars" : "Riel"}
-            </button>
+        <ul className="mt-4 space-y-1 max-h-40 overflow-y-auto">
+          {order.items.map((item) => (
+            <li key={item.id} className="flex justify-between text-xs text-gray-600">
+              <span>{item.quantity} × {item.name}</span>
+              <span>{formatUsd(item.unitPriceCents * item.quantity)}</span>
+            </li>
           ))}
-        </div>
-
-        <label className="block text-[11px] font-bold uppercase tracking-wide text-gray-400 mt-4 mb-1">
-          Cash received ({currency === "USD" ? "$" : "៛"})
-        </label>
-        <input
-          value={tendered}
-          onChange={(event) => setTendered(event.target.value)}
-          inputMode="decimal"
-          placeholder={currency === "USD" ? (order.totalCents / 100).toFixed(2) : String(totalKhr)}
-          className="w-full border border-gray-200 rounded-xl px-4 py-3 text-lg font-bold focus:outline-none focus:ring-2 focus:ring-amber-300"
-        />
-
-        <div className="flex gap-2 mt-2 flex-wrap">
-          {currency === "USD"
-            ? ["5", "10", "20", "50"].map((value) => (
-                <button
-                  key={value}
-                  onClick={() => setTendered(value)}
-                  className="px-3 py-1.5 rounded-lg bg-gray-100 text-xs font-bold text-gray-700"
-                >
-                  ${value}
-                </button>
-              ))
-            : [1000, 2000, 5000, 10000, 20000].map((value) => (
-                <button
-                  key={value}
-                  onClick={() => setTendered(String(value))}
-                  className="px-3 py-1.5 rounded-lg bg-gray-100 text-xs font-bold text-gray-700"
-                >
-                  {value.toLocaleString("en-US")}៛
-                </button>
-              ))}
-          <button
-            onClick={() => setTendered(currency === "USD" ? (order.totalCents / 100).toFixed(2) : String(totalKhr))}
-            className="px-3 py-1.5 rounded-lg bg-amber-100 text-xs font-bold text-amber-800"
-          >
-            Exact
-          </button>
-        </div>
-
-        <div className="flex items-center justify-between mt-4 text-sm">
-          <span className="text-gray-500">Change</span>
-          <span className={`font-black ${short ? "text-red-500" : "text-emerald-700"}`}>
-            {short ? "Not enough" : `${formatUsd(Math.max(0, change))} · ${formatKhr(Math.max(0, change), rate)}`}
-          </span>
-        </div>
+        </ul>
 
         <button
           onClick={confirm}
-          disabled={busy || short}
-          className="w-full mt-4 py-3.5 rounded-2xl bg-emerald-600 hover:bg-emerald-700 text-white font-bold text-sm disabled:opacity-50"
+          disabled={busy}
+          className="w-full mt-5 py-4 rounded-2xl bg-emerald-600 hover:bg-emerald-700 text-white font-bold text-sm disabled:opacity-50"
         >
           {busy ? "Saving…" : "Charge & print receipt"}
         </button>

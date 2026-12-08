@@ -38,8 +38,6 @@ export default async function ReceiptPage({ params }: { params: Promise<{ id: st
   }
 
   const rate = order.exchangeRate || 4000;
-  const paidCents = order.paidAmountCents ?? 0;
-  const changeCents = Math.max(0, paidCents - order.totalCents);
   const when = new Date(order.paidAt ?? order.createdAt ?? Date.now());
 
   return (
@@ -106,26 +104,6 @@ export default async function ReceiptPage({ params }: { params: Promise<{ id: st
           <span>{formatKhr(order.totalCents, rate)}</span>
         </div>
         <p className="text-[10px] text-gray-400 mt-1">Rate 1 USD = {rate.toLocaleString("en-US")} ៛</p>
-
-        {order.paidAt && (
-          <>
-            <div className="border-t border-dashed border-gray-300 my-3" />
-            <div className="flex justify-between text-[12px]">
-              <span>Cash received ({order.paidCurrency ?? "USD"})</span>
-              <span>
-                {order.paidCurrency === "KHR"
-                  ? `${formatKhr(paidCents, rate)} (${formatUsd(paidCents)})`
-                  : formatUsd(paidCents)}
-              </span>
-            </div>
-            <div className="flex justify-between text-[12px]">
-              <span>Change</span>
-              <span>
-                {formatUsd(changeCents)} · {formatKhr(changeCents, rate)}
-              </span>
-            </div>
-          </>
-        )}
 
         <div className="border-t border-dashed border-gray-300 my-3" />
         <p className="text-center text-[11px] font-semibold">Thank you — please come again!</p>

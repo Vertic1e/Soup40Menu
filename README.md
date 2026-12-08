@@ -125,9 +125,28 @@ once: the whole bill prints and the table is cleared for the next customer.
 
 ### Receipts
 
-`/admin/receipt/<bill>`: 80 mm thermal layout showing the whole bill, the total
-in USD **and** KHR, the rate used, cash received and change. It opens
-automatically after charging.
+`/admin/receipt/<bill>`: 80 mm thermal layout showing the whole bill and the
+total in USD **and** KHR with the rate used. It opens automatically after
+charging, and **Charge** is one tap — no cash entry, no change lines.
+
+### Sales analytics (`/admin/analytics`)
+
+- **Today**, **this month** and **all time** revenue with bill counts and the
+  average bill.
+- **Day by day** bars for the last 7, 14 or 30 days, with the exact figure per
+  day listed underneath.
+- **Month by month** bars for the last 6 months.
+- **Top dishes** by revenue over the last 30 days.
+- Days are bucketed in Phnom Penh time, so late-night sales land on the right
+  day regardless of the server's timezone.
+
+### Order alerts
+
+The board plays a short chime and shows a "New order · Table 3" banner whenever
+a bill is opened or items are added, and refreshes every 5 seconds. Tap the
+🔔 button to mute (or to re-enable after a browser muted it); the choice is
+remembered on that device. Browsers only allow audio after a tap, so the first
+tap anywhere on the board unlocks it.
 
 ### Branding the customer view
 
@@ -183,6 +202,7 @@ and the next order at that table opens a fresh bill.
 | Order prices look wrong | A menu price like `3.5` means $3.50; write `3,500៛` for riel. |
 | A dish disappears from the customer page | It is switched off in **Sold out** or its category was deleted. |
 | Guests from two phones share a bill | Correct — one bill per table until it is charged. |
+| No sound on a new order | Tap 🔔 once (browsers block audio until the page is touched); check the phone is not on silent. |
 
 ## Local development
 
