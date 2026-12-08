@@ -1,14 +1,13 @@
 import { NextResponse } from "next/server";
 import { adminEnabled } from "@/lib/admin";
 
-import { db } from "@/db";
+import { getDb } from "@/db";
 import { categories } from "@/db/schema";
-import { asc } from "drizzle-orm";
+import { getCategories } from "@/lib/store";
 
 export async function GET() {
   try {
-    const cats = await db.select().from(categories).orderBy(asc(categories.sortOrder));
-    return NextResponse.json(cats);
+    return NextResponse.json(await getCategories());
   } catch (error) {
     console.error(error);
     return NextResponse.json({ error: "Failed to fetch categories" }, { status: 500 });
@@ -20,6 +19,7 @@ export async function POST(req: Request) {
     return NextResponse.json({ error: "Admin is disabled" }, { status: 403 });
   }
   try {
+    const db = getDb();
     const body = await req.json();
     const created = await db.insert(categories).values({
       name: body.name,
