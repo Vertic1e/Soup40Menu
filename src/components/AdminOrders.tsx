@@ -3,10 +3,18 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import type { Category, MenuItem } from "@/types/menu";
 import { formatKhr, formatUsd, parsePriceToCents } from "@/lib/money";
-import { isAudioUnlocked, playChime, unlockAudio } from "@/lib/chime";
+import { playChime, unlockAudio } from "@/lib/chime";
 import LogoutButton from "@/components/LogoutButton";
 
-type OrderItem = { id: number; name: string; quantity: number; unitPriceCents: number; note: string | null; source?: string };
+type OrderItem = {
+  id: number;
+  name: string;
+  quantity: number;
+  unitPriceCents: number;
+  note: string | null;
+  source?: string;
+  servedAt?: string | null;
+};
 type Order = {
   id: number;
   tableId: number;
@@ -52,7 +60,6 @@ export default function AdminOrders({ rate }: { rate: number }) {
   const [busy, setBusy] = useState(false);
   const [soundOn, setSoundOn] = useState(true);
   const [alert, setAlert] = useState<string | null>(null);
-  const [audioReady, setAudioReady] = useState(false);
   const seenItemIdsRef = useRef<Set<number> | null>(null);
   const billIdsRef = useRef<Set<number> | null>(null);
 
@@ -87,7 +94,6 @@ export default function AdminOrders({ rate }: { rate: number }) {
               ? `New items · Table ${order.tableNumber}`
               : `New order · Table ${order.tableNumber}`,
           );
-          if (localStorage.getItem("menu_sound") !== "off") playChime();
         }
       }
 
@@ -121,22 +127,6 @@ export default function AdminOrders({ rate }: { rate: number }) {
     loadMenu();
     setSoundOn(localStorage.getItem("menu_sound") !== "off");
   }, [loadTables, loadMenu]);
-
-  // Phones only allow sound after a tap, so unlock on the first interaction
-  // anywhere on the board (the bell alone was easy to miss).
-  useEffect(() => {
-    const unlock = () => {
-      unlockAudio();
-      window.setTimeout(() => setAudioReady(isAudioUnlocked()), 120);
-    };
-    window.addEventListener("pointerdown", unlock);
-    window.addEventListener("keydown", unlock);
-    unlock();
-    return () => {
-      window.removeEventListener("pointerdown", unlock);
-      window.removeEventListener("keydown", unlock);
-    };
-  }, []);
 
   useEffect(() => {
     if (!alert) return;
@@ -225,6 +215,28 @@ export default function AdminOrders({ rate }: { rate: number }) {
     }
   }
 
+  /** Tap a line on the bill to flip it between pending and served. */
+  async function toggleItemServed(order: Order, item: OrderItem) {
+    try {
+      const res = await fetch(`/api/orders/${order.id}/items/${item.id}`, {
+        method: "PATCH",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ served: !item.servedAt }),
+      });
+      const data = await res.json().catch(() => ({}));
+      if (!res.ok) {
+        setError(data.error ?? "Could not update that dish");
+        return;
+      }
+      if (data.order) {
+        const updated = data.order as Order;
+        setOrders((current) => current.map((entry) => (entry.id === updated.id ? updated : entry)));
+      }
+    } catch {
+      setError("Network error — try again");
+    }
+  }
+
   async function addItemToTicket(order: Order, menuItemId: number) {
     setBusy(true);
     try {
@@ -269,13 +281,6 @@ export default function AdminOrders({ rate }: { rate: number }) {
               <p className="text-[11px] text-gray-500">Live · 1 USD = {rate.toLocaleString("en-US")} ៛</p>
             </div>
             <div className="flex items-center gap-1.5">
-              {soundOn && !audioReady && (
-                <span className="px-2 py-1 rounded-lg bg-amber-100 text-[10px] font-bold text-amber-800 leading-tight text-center">
-                  tap to
-                  <br />
-                  enable sound
-                </span>
-              )}
               <button
                 onClick={() => {
                   const next = !soundOn;
@@ -363,25 +368,55 @@ export default function AdminOrders({ rate }: { rate: number }) {
                 <div>
                   <p className="font-bold text-sm text-gray-900 leading-tight">Bill #{order.id}</p>
                   <p className="text-[11px] text-gray-400">
-                    opened {timeOf(order.createdAt)}
-                    {order.status === "served" ? " · served" : ""}
+                    opened {timeOf(order.createdAt)} ·{" "}
+                    <span className={order.items.every((item) => item.servedAt) ? "text-emerald-600 font-bold" : "text-amber-600 font-bold"}>
+                      {order.items.filter((item) => item.servedAt).length}/{order.items.length} served
+                    </span>
                   </p>
                 </div>
               </div>
               <span className="text-base font-black text-gray-900">{formatUsd(order.totalCents)}</span>
             </div>
 
-            <ul className="mt-3 space-y-1">
-              {order.items.map((item) => (
-                <li key={item.id} className="flex justify-between text-xs text-gray-600">
-                  <span>
-                    {item.quantity} × {item.name}
-                    {item.note && <span className="text-amber-700"> · {item.note}</span>}
-                  </span>
-                  <span>{formatUsd(item.unitPriceCents * item.quantity)}</span>
-                </li>
-              ))}
+            <ul className="mt-3 divide-y divide-gray-50">
+              {order.items.map((item) => {
+                const served = Boolean(item.servedAt);
+                return (
+                  <li key={item.id}>
+                    <button
+                      onClick={() => toggleItemServed(order, item)}
+                      title={served ? "Tap to mark as not served" : "Tap to mark as served"}
+                      className="w-full flex items-center gap-2.5 py-1.5 text-left"
+                    >
+                      <span
+                        className={`w-4 h-4 rounded-full border flex items-center justify-center shrink-0 ${
+                          served ? "bg-emerald-500 border-emerald-500 text-white" : "bg-white border-amber-400"
+                        }`}
+                      >
+                        {served && (
+                          <svg className="w-3 h-3" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                            <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={3.5} d="M5 13l4 4L19 7" />
+                          </svg>
+                        )}
+                      </span>
+                      <span
+                        className={`flex-1 text-xs leading-snug ${
+                          served ? "text-gray-400 line-through" : "text-gray-800 font-semibold"
+                        }`}
+                        style={{ fontFamily: "'Noto Sans Khmer', sans-serif" }}
+                      >
+                        {item.quantity} × {item.name}
+                        {item.note && <span className="ml-1 text-amber-700 no-underline"> · {item.note}</span>}
+                      </span>
+                      <span className={`text-xs shrink-0 ${served ? "text-gray-300" : "text-gray-600"}`}>
+                        {formatUsd(item.unitPriceCents * item.quantity)}
+                      </span>
+                    </button>
+                  </li>
+                );
+              })}
             </ul>
+            <p className="text-[10px] text-gray-400 mt-1">Tap a dish to mark it served</p>
             <p className="text-[11px] text-gray-400 mt-1">{formatKhr(order.totalCents, rate)}</p>
 
             {order.note && (
@@ -407,13 +442,13 @@ export default function AdminOrders({ rate }: { rate: number }) {
               >
                 Modify
               </button>
-              {order.status === "open" && (
+              {order.items.some((item) => !item.servedAt) && (
                 <button
                   onClick={() => patchOrder(order.id, { status: "served" })}
                   disabled={busy}
                   className="px-3 py-2 rounded-xl bg-emerald-500 text-white text-xs font-bold disabled:opacity-50"
                 >
-                  Served
+                  ✓ All served
                 </button>
               )}
               <button

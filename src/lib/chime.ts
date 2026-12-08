@@ -45,19 +45,38 @@ function beep(ctx: AudioContext, at: number, frequency: number, volume: number, 
 export function playChime(): void {
   const ctx = ensureContext();
   if (!ctx) return;
-  if (ctx.state === "suspended") return; // still waiting for a tap
 
+  // Still locked (no tap yet, or the page is in a muted iframe): ask once more
+  // and play if the browser relents, instead of dropping the alert silently.
+  if (ctx.state !== "running") {
+    void ctx
+      .resume()
+      .then(() => {
+        if (ctx.state !== "running") return;
+        ring(ctx);
+        vibrate();
+      })
+      .catch(() => {});
+    return;
+  }
+
+  ring(ctx);
+  vibrate();
+}
+
+function vibrate(): void {
+  if (typeof navigator === "undefined" || !("vibrate" in navigator)) return;
+  try {
+    navigator.vibrate([140, 70, 140]);
+  } catch {
+    /* not supported */
+  }
+}
+
+function ring(ctx: AudioContext): void {
   const now = ctx.currentTime;
   for (const offset of [0, 0.5]) {
     beep(ctx, now + offset, 880, 0.3, 0.28);
     beep(ctx, now + offset + 0.16, 1174, 0.3, 0.3);
-  }
-
-  if (typeof navigator !== "undefined" && "vibrate" in navigator) {
-    try {
-      navigator.vibrate([140, 70, 140]);
-    } catch {
-      /* not supported */
-    }
   }
 }

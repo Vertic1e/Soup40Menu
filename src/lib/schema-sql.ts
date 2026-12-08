@@ -75,6 +75,7 @@ create table if not exists order_items (
   quantity integer not null default 1,
   note text,
   source text not null default 'customer',
+  served_at timestamp,
   created_at timestamp default now()
 );
 
@@ -101,6 +102,7 @@ begin
 
   if exists (select 1 from information_schema.tables where table_schema = 'public' and table_name = 'order_items') then
     alter table order_items add column if not exists source text not null default 'customer';
+    alter table order_items add column if not exists served_at timestamp;
   end if;
 end $$;
 `;
