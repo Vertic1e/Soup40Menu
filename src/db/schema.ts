@@ -40,6 +40,8 @@ export const menuItems = pgTable("menu_items", {
   price: text("price"),
   imageUrl: text("image_url"),
   available: boolean("available").notNull().default(true),
+  /** staff-only dish: never shown on the customer menu, only inside /admin */
+  hidden: boolean("hidden").notNull().default(false),
   sortOrder: integer("sort_order").notNull().default(0),
   createdAt: timestamp("created_at").defaultNow(),
 });

@@ -21,6 +21,7 @@ export async function PUT(req: Request, { params }: { params: Promise<{ id: stri
         price: body.price ?? null,
         imageUrl: body.imageUrl ?? null,
         available: body.available,
+        hidden: body.hidden ?? false,
         sortOrder: body.sortOrder,
       })
       .where(eq(menuItems.id, parseInt(id)))

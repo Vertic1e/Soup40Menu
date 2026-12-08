@@ -52,6 +52,7 @@ export default function AdminPanel({ info, categories, menuItems, onClose, onRef
     price: "",
     imageUrl: "",
     available: true,
+    hidden: false,
   });
   const [editingItem, setEditingItem] = useState<MenuItem | null>(null);
 
@@ -150,6 +151,7 @@ export default function AdminPanel({ info, categories, menuItems, onClose, onRef
             price: itemForm.price || null,
             imageUrl: itemForm.imageUrl || null,
             available: itemForm.available,
+            hidden: itemForm.hidden,
             sortOrder: editingItem.sortOrder,
           }),
         });
@@ -165,6 +167,7 @@ export default function AdminPanel({ info, categories, menuItems, onClose, onRef
             price: itemForm.price || null,
             imageUrl: itemForm.imageUrl || null,
             available: itemForm.available,
+            hidden: itemForm.hidden,
             sortOrder: menuItems.length,
           }),
         });
@@ -176,6 +179,7 @@ export default function AdminPanel({ info, categories, menuItems, onClose, onRef
         price: "",
         imageUrl: "",
         available: true,
+        hidden: false,
       });
       await onRefresh();
     } finally {
@@ -273,6 +277,7 @@ export default function AdminPanel({ info, categories, menuItems, onClose, onRef
       price: item.price ?? "",
       imageUrl: item.imageUrl ?? "",
       available: item.available,
+      hidden: item.hidden ?? false,
     });
   }
 
@@ -581,6 +586,21 @@ export default function AdminPanel({ info, categories, menuItems, onClose, onRef
                   />
                   <label htmlFor="available" className="text-sm text-gray-700 font-medium">Available</label>
                 </div>
+                <div className="flex items-start gap-2">
+                  <input
+                    type="checkbox"
+                    id="hidden-item"
+                    checked={itemForm.hidden}
+                    onChange={(e) => setItemForm({ ...itemForm, hidden: e.target.checked })}
+                    className="w-4 h-4 mt-0.5 accent-amber-500"
+                  />
+                  <label htmlFor="hidden-item" className="text-sm text-gray-700 font-medium leading-snug">
+                    Staff only — hidden from customers
+                    <span className="block text-xs text-gray-400 font-normal">
+                      Never appears on the menu or ordering page. Staff can still put it on a table&apos;s bill.
+                    </span>
+                  </label>
+                </div>
                 <div className="flex gap-2">
                   <button className={btnPrimary} disabled={saving || !itemForm.name.trim()} onClick={saveItem}>
                     {saving ? "Saving…" : editingItem ? "Update Item" : "Add Item"}
@@ -588,7 +608,7 @@ export default function AdminPanel({ info, categories, menuItems, onClose, onRef
                   {editingItem && (
                     <button className={btnSecondary} onClick={() => {
                       setEditingItem(null);
-                      setItemForm({ categoryId: categories[0]?.id ?? 0, name: "", description: "", price: "", imageUrl: "", available: true });
+                      setItemForm({ categoryId: categories[0]?.id ?? 0, name: "", description: "", price: "", imageUrl: "", available: true, hidden: false });
                     }}>
                       Cancel
                     </button>

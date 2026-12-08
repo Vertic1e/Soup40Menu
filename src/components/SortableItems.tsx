@@ -153,7 +153,14 @@ export default function SortableItems({
                 {item.name}
               </p>
               {item.price && <p className="text-amber-600 text-xs font-bold">{item.price}</p>}
-              {!item.available && <span className="text-xs text-red-400">Unavailable</span>}
+              <div className="flex items-center gap-2">
+                {item.hidden && (
+                  <span className="text-[10px] font-bold uppercase tracking-wide text-gray-400 border border-gray-200 rounded px-1">
+                    staff only
+                  </span>
+                )}
+                {!item.available && <span className="text-xs text-red-400">Unavailable</span>}
+              </div>
             </div>
 
             <button

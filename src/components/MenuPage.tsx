@@ -25,7 +25,7 @@ export default function MenuPage() {
       const itemsData: MenuItem[] = await itemsRes.json();
       setInfo(infoData);
       setCategories(catsData);
-      setMenuItems(itemsData);
+      setMenuItems(itemsData.filter((item) => !item.hidden));
       if (catsData.length > 0 && activeCategory === null) {
         setActiveCategory(catsData[0].id);
       }

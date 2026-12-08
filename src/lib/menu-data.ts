@@ -82,6 +82,7 @@ export function staticMenuItems(): MenuItem[] {
       price: item.price ?? null,
       imageUrl: item.imageUrl ?? null,
       available: item.available ?? true,
+      hidden: false,
       sortOrder: item.sortOrder ?? index,
       createdAt: null,
     }))

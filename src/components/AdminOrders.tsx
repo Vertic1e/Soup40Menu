@@ -618,10 +618,16 @@ function AddDishesSheet({
   onClose: () => void;
   onAdded: () => Promise<void>;
 }) {
+  const STAFF_ONLY = -1;
   const [quantities, setQuantities] = useState<Record<number, number>>({});
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [activeCategory, setActiveCategory] = useState<number | null>(categories[0]?.id ?? null);
+  const hiddenItems = menuItems.filter((item) => item.hidden);
+  const shownItems =
+    activeCategory === STAFF_ONLY
+      ? hiddenItems
+      : menuItems.filter((item) => item.categoryId === activeCategory);
 
   const lines = Object.entries(quantities)
     .map(([id, quantity]) => ({ item: menuItems.find((entry) => entry.id === Number(id)), quantity }))
@@ -679,11 +685,20 @@ function AddDishesSheet({
               {category.icon} {category.name}
             </button>
           ))}
+          {hiddenItems.length > 0 && (
+            <button
+              onClick={() => setActiveCategory(STAFF_ONLY)}
+              className={`shrink-0 px-3 py-1.5 rounded-lg text-xs font-bold ${
+                activeCategory === STAFF_ONLY ? "bg-gray-900 text-white" : "bg-gray-100 text-gray-600"
+              }`}
+            >
+              🙈 Staff only
+            </button>
+          )}
         </div>
 
         <div className="flex-1 overflow-y-auto px-4 py-3 space-y-1">
-          {menuItems
-            .filter((item) => item.categoryId === activeCategory)
+          {shownItems
             .map((item) => {
               const quantity = quantities[item.id] ?? 0;
               return (
@@ -691,6 +706,11 @@ function AddDishesSheet({
                   <div className="flex-1">
                     <p className={`text-sm font-semibold ${item.available ? "text-gray-900" : "text-gray-400 line-through"}`}>
                       {item.name}
+                      {item.hidden && (
+                        <span className="ml-2 align-middle text-[9px] font-bold uppercase tracking-wide text-gray-400 border border-gray-200 rounded px-1">
+                          staff only
+                        </span>
+                      )}
                     </p>
                     <p className="text-[11px] text-gray-500">{item.price ?? "—"}</p>
                   </div>
@@ -818,6 +838,7 @@ function EditOrderSheet({
                 .map((item) => (
                   <option key={item.id} value={item.id}>
                     {item.name} {item.price ? `· ${item.price}` : ""}
+                    {item.hidden ? " · staff only" : ""}
                   </option>
                 ))}
             </select>
