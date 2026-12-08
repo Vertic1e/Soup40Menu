@@ -87,8 +87,33 @@ Changes save to Postgres and appear on every phone instantly.
   Then every `/admin` page shows “Admin is turned off” and every write endpoint
   returns `403`.
 
-Sessions last 180 days per device; log out by clearing site data, or hit
-`DELETE /api/admin/login`.
+Sessions last 180 days per device; use **Log out** in the top-right of any admin
+page, or hit `DELETE /api/admin/login`.
+
+### Adding a whole menu at once
+
+Typing 50 dishes one by one on a phone takes an evening. In **Admin → Menu →
+Items** press **Add a whole list at once**:
+
+```
+Tiger = 5000
+ឈុតសាច់អាំង = 40000
+បាយស(ធំ) = 4000
+```
+
+- One item per line, `name = price`. Tab, `|` and two spaces work as the
+  separator too; prices can be riel (`6500`) or dollars (`$1.63`).
+- Pick the category the batch lands in — you can move dishes afterwards.
+- Names already on the menu are **skipped**, so pressing the button twice never
+  doubles the list. The result line tells you what was added and what was
+  skipped.
+- **Load my POS list** fills the box with `src/data/pos-import.ts`, the item list
+  taken from the Loyverse POS screens (55 dishes and drinks, prices in riel,
+  duplicates and `Variable` items already removed). Handy for a fresh database.
+
+The endpoint behind it is `POST /api/menu-items/bulk` (admin cookie required):
+`{ "categoryId": 4, "items": [{ "name": "Tiger", "price": "5000" }] }` →
+`{ "created": 55, "skipped": [{ "name": "Tiger", "reason": "duplicate" }] }`.
 
 ## Self-ordering (one bill per table)
 

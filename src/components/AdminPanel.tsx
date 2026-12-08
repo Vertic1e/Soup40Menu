@@ -3,6 +3,7 @@
 import { useState, useEffect } from "react";
 import type { RestaurantInfo, Category, MenuItem } from "@/types/menu";
 import LogoutButton from "@/components/LogoutButton";
+import BulkItemImport from "@/components/BulkItemImport";
 
 interface Props {
   info: RestaurantInfo | null;
@@ -433,6 +434,8 @@ export default function AdminPanel({ info, categories, menuItems, onClose, onRef
           {/* ---- Items Tab ---- */}
           {tab === "items" && (
             <div className="space-y-5">
+              <BulkItemImport categories={categories} onDone={onRefresh} />
+
               {/* Form */}
               <div className="bg-gray-50 rounded-2xl p-4 space-y-3">
                 <h3 className="text-sm font-bold text-gray-700">{editingItem ? "Edit Item" : "Add Item"}</h3>
