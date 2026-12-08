@@ -1,14 +1,13 @@
 import { NextResponse } from "next/server";
-import { adminEnabled } from "@/lib/admin";
+import { adminDenied } from "@/lib/admin";
 
 import { getDb } from "@/db";
 import { categories } from "@/db/schema";
 import { eq } from "drizzle-orm";
 
 export async function PUT(req: Request, { params }: { params: Promise<{ id: string }> }) {
-  if (!adminEnabled()) {
-    return NextResponse.json({ error: "Admin is disabled" }, { status: 403 });
-  }
+  const denied = adminDenied(req);
+  if (denied) return denied;
   try {
     const db = getDb();
     const { id } = await params;
@@ -25,10 +24,9 @@ export async function PUT(req: Request, { params }: { params: Promise<{ id: stri
   }
 }
 
-export async function DELETE(_req: Request, { params }: { params: Promise<{ id: string }> }) {
-  if (!adminEnabled()) {
-    return NextResponse.json({ error: "Admin is disabled" }, { status: 403 });
-  }
+export async function DELETE(req: Request, { params }: { params: Promise<{ id: string }> }) {
+  const denied = adminDenied(req);
+  if (denied) return denied;
   try {
     const db = getDb();
     const { id } = await params;
