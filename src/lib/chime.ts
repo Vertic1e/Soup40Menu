@@ -18,24 +18,46 @@ export function unlockAudio(): void {
   if (ctx && ctx.state === "suspended") void ctx.resume();
 }
 
+/** True once the browser has let us make noise (i.e. after a tap). */
+export function isAudioUnlocked(): boolean {
+  const ctx = ensureContext();
+  return Boolean(ctx && ctx.state === "running");
+}
+
+function beep(ctx: AudioContext, at: number, frequency: number, volume: number, length: number) {
+  const oscillator = ctx.createOscillator();
+  const gain = ctx.createGain();
+  oscillator.type = "sine";
+  oscillator.frequency.value = frequency;
+  gain.gain.setValueAtTime(0.0001, at);
+  gain.gain.exponentialRampToValueAtTime(volume, at + 0.02);
+  gain.gain.exponentialRampToValueAtTime(0.0001, at + length);
+  oscillator.connect(gain);
+  gain.connect(ctx.destination);
+  oscillator.start(at);
+  oscillator.stop(at + length + 0.02);
+}
+
+/**
+ * Two rising notes, played twice, plus a buzz on phones — loud enough to hear
+ * over a busy room without being a siren.
+ */
 export function playChime(): void {
   const ctx = ensureContext();
   if (!ctx) return;
   if (ctx.state === "suspended") return; // still waiting for a tap
 
   const now = ctx.currentTime;
-  [880, 1174].forEach((frequency, index) => {
-    const oscillator = ctx.createOscillator();
-    const gain = ctx.createGain();
-    oscillator.type = "sine";
-    oscillator.frequency.value = frequency;
-    const start = now + index * 0.16;
-    gain.gain.setValueAtTime(0.0001, start);
-    gain.gain.exponentialRampToValueAtTime(0.25, start + 0.02);
-    gain.gain.exponentialRampToValueAtTime(0.0001, start + 0.3);
-    oscillator.connect(gain);
-    gain.connect(ctx.destination);
-    oscillator.start(start);
-    oscillator.stop(start + 0.32);
-  });
+  for (const offset of [0, 0.5]) {
+    beep(ctx, now + offset, 880, 0.3, 0.28);
+    beep(ctx, now + offset + 0.16, 1174, 0.3, 0.3);
+  }
+
+  if (typeof navigator !== "undefined" && "vibrate" in navigator) {
+    try {
+      navigator.vibrate([140, 70, 140]);
+    } catch {
+      /* not supported */
+    }
+  }
 }

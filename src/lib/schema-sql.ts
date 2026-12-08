@@ -74,6 +74,7 @@ create table if not exists order_items (
   unit_price_cents integer not null default 0,
   quantity integer not null default 1,
   note text,
+  source text not null default 'customer',
   created_at timestamp default now()
 );
 
@@ -96,6 +97,10 @@ begin
 
   if exists (select 1 from information_schema.tables where table_schema = 'public' and table_name = 'menu_items') then
     alter table menu_items add column if not exists hidden boolean not null default false;
+  end if;
+
+  if exists (select 1 from information_schema.tables where table_schema = 'public' and table_name = 'order_items') then
+    alter table order_items add column if not exists source text not null default 'customer';
   end if;
 end $$;
 `;
