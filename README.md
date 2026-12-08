@@ -89,6 +89,17 @@ Changes save to Postgres and appear on every phone instantly.
 Sessions last 180 days per device; log out by clearing site data, or hit
 `DELETE /api/admin/login`.
 
+## Troubleshooting
+
+| Symptom | Cause / fix |
+| --- | --- |
+| Build fails with `relation "restaurant_info" does not exist` | Old deployment. `next build` no longer touches Postgres; redeploy the latest `main`. |
+| No ⚙️ button | `ADMIN_ENABLED` is not `"true"`, or you did not redeploy after adding it. |
+| ⚙️ asks for a PIN and rejects it | `ADMIN_PASSWORD` value differs from what you typed (it is case-sensitive). |
+| “Create tables & load menu” fails | `DATABASE_URL` missing/invalid (check Vercel → Storage → your database). |
+| Menu shows the sample dishes after editing | The database is unreachable, so the built-in JSON is being served — check the function logs. |
+| Panel edits do nothing | Writes need `DATABASE_URL`; without it the menu is read-only JSON. |
+
 ## Local development
 
 ```bash

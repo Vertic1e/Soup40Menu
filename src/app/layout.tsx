@@ -2,24 +2,19 @@ import type { Metadata, Viewport } from "next";
 import type { ReactNode } from "react";
 import "./globals.css";
 
-import { getRestaurant } from "@/lib/store";
-
 export const viewport: Viewport = { themeColor: "#f5f0eb" };
 
-export async function generateMetadata(): Promise<Metadata> {
-  const info = await getRestaurant();
-  const name = info?.name ?? "Restaurant Menu";
-  return {
-    title: `${name} — Menu`,
-    description: info?.subtitle ?? `The current menu at ${name}.`,
-    openGraph: {
-      title: `${name} — Menu`,
-      description: info?.subtitle ?? `The current menu at ${name}.`,
-      type: "website",
-    },
-    appleWebApp: { capable: true, statusBarStyle: "default" },
-  };
-}
+/**
+ * Static on purpose: the root layout is also used by /_not-found, which is
+ * prerendered at build time. Querying the database here made `next build`
+ * fail on a fresh deploy where the tables did not exist yet. The real
+ * restaurant name is resolved per request in app/page.tsx.
+ */
+export const metadata: Metadata = {
+  title: "Restaurant Menu",
+  description: "Digital menu",
+  appleWebApp: { capable: true, statusBarStyle: "default" },
+};
 
 export default function RootLayout({ children }: { children: ReactNode }) {
   return (
