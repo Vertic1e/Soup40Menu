@@ -122,6 +122,17 @@ Behind it: `POST /api/categories/reorder` with `{ "order": [4, 1, 3, 2] }`
 (category ids, first = shown first). It rewrites every `sort_order` to
 `0..n-1`, so it also fixes rows that ended up sharing the same number.
 
+### Order of dishes inside a category
+
+**Admin → Menu → Items**: grab the **⠿** grip on the left of a dish and drag it
+up or down. It works with a finger as well as a mouse — the row lifts, the list
+reflows live, and the new order is saved when you let go. Each category is its
+own list, so dragging never moves a dish into another category: change the
+category with the pencil button instead.
+
+Behind it: `POST /api/menu-items/reorder` with `{ "order": [31, 14, 22] }`
+(menu item ids in display order, for one category).
+
 The endpoint behind it is `POST /api/menu-items/bulk` (admin cookie required):
 `{ "categoryId": 4, "items": [{ "name": "Tiger", "price": "5000" }] }` →
 `{ "created": 55, "skipped": [{ "name": "Tiger", "reason": "duplicate" }] }`.
