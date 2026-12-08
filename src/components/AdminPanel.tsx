@@ -2,6 +2,7 @@
 
 import { useState, useEffect } from "react";
 import type { RestaurantInfo, Category, MenuItem } from "@/types/menu";
+import LogoutButton from "@/components/LogoutButton";
 
 interface Props {
   info: RestaurantInfo | null;
@@ -9,13 +10,15 @@ interface Props {
   menuItems: MenuItem[];
   onClose: () => void;
   onRefresh: () => Promise<void>;
+  /** "page" renders the editor inline instead of as a bottom sheet. */
+  variant?: "modal" | "page";
 }
 
 type Tab = "restaurant" | "categories" | "items";
 
 const ICON_OPTIONS = ["🍽️", "🥤", "🍜", "🍖", "🦐", "🐟", "🍱", "🥗", "🍢", "🍡", "☕", "🍺", "🥂", "🍹", "🧃"];
 
-export default function AdminPanel({ info, categories, menuItems, onClose, onRefresh }: Props) {
+export default function AdminPanel({ info, categories, menuItems, onClose, onRefresh, variant = "modal" }: Props) {
   const [tab, setTab] = useState<Tab>("restaurant");
   const [saving, setSaving] = useState(false);
   const [deleting, setDeleting] = useState<number | null>(null);
@@ -239,21 +242,37 @@ export default function AdminPanel({ info, categories, menuItems, onClose, onRef
   const btnPrimary = "px-5 py-2.5 rounded-xl bg-amber-500 hover:bg-amber-600 text-white font-semibold text-sm transition-all disabled:opacity-50";
   const btnSecondary = "px-4 py-2 rounded-xl border border-gray-200 text-gray-600 hover:bg-gray-50 text-sm transition-all";
 
+  const isPage = variant === "page";
+
   return (
-    <div className="fixed inset-0 z-50 flex items-end sm:items-center justify-center" style={{ background: "rgba(0,0,0,0.5)" }}>
+    <div
+      className={
+        isPage
+          ? "min-h-screen flex justify-center px-3 py-4"
+          : "fixed inset-0 z-50 flex items-end sm:items-center justify-center"
+      }
+      style={isPage ? { background: "#f5f0eb" } : { background: "rgba(0,0,0,0.5)" }}
+    >
       <div
-        className="w-full sm:max-w-xl bg-white rounded-t-3xl sm:rounded-3xl shadow-2xl flex flex-col"
-        style={{ maxHeight: "90vh" }}
+        className={
+          isPage
+            ? "w-full max-w-xl bg-white rounded-3xl shadow-sm flex flex-col"
+            : "w-full sm:max-w-xl bg-white rounded-t-3xl sm:rounded-3xl shadow-2xl flex flex-col"
+        }
+        style={{ maxHeight: isPage ? "calc(100vh - 2rem)" : "90vh" }}
         onClick={(e) => e.stopPropagation()}
       >
         {/* Header */}
         <div className="flex items-center justify-between px-6 pt-5 pb-4 border-b border-gray-100">
           <h2 className="text-lg font-bold text-gray-900">Manage Menu</h2>
-          <button onClick={onClose} className="w-9 h-9 rounded-full bg-gray-100 hover:bg-gray-200 flex items-center justify-center transition-all">
+          <div className="flex items-center gap-2">
+            {isPage && <LogoutButton />}
+            <button onClick={onClose} className="w-9 h-9 rounded-full bg-gray-100 hover:bg-gray-200 flex items-center justify-center transition-all">
             <svg className="w-4 h-4 text-gray-600" fill="none" stroke="currentColor" viewBox="0 0 24 24">
               <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2.5} d="M6 18L18 6M6 6l12 12" />
             </svg>
-          </button>
+            </button>
+          </div>
         </div>
 
         {/* Tabs */}

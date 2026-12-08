@@ -3,17 +3,7 @@
 import { useState, useEffect, useCallback } from "react";
 import type { RestaurantInfo, Category, MenuItem } from "@/types/menu";
 import ItemLightbox from "@/components/ItemLightbox";
-import AdminPanel from "@/components/AdminPanel";
-import AdminLogin from "@/components/AdminLogin";
-import SetupDialog from "@/components/SetupDialog";
 import RestaurantFooter from "@/components/RestaurantFooter";
-
-type AdminStatus = {
-  enabled: boolean;
-  authRequired: boolean;
-  authenticated: boolean;
-  setupRequired: boolean;
-};
 
 export default function MenuPage() {
   const [info, setInfo] = useState<RestaurantInfo | null>(null);
@@ -21,30 +11,15 @@ export default function MenuPage() {
   const [menuItems, setMenuItems] = useState<MenuItem[]>([]);
   const [activeCategory, setActiveCategory] = useState<number | null>(null);
   const [selectedItem, setSelectedItem] = useState<MenuItem | null>(null);
-  const [adminOpen, setAdminOpen] = useState(false);
-  const [admin, setAdmin] = useState<AdminStatus>({
-    enabled: false,
-    authRequired: false,
-    authenticated: false,
-    setupRequired: false,
-  });
   const [loading, setLoading] = useState(true);
 
   const fetchAll = useCallback(async () => {
     try {
-      const [infoRes, catsRes, itemsRes, adminRes] = await Promise.all([
+      const [infoRes, catsRes, itemsRes] = await Promise.all([
         fetch("/api/restaurant"),
         fetch("/api/categories"),
         fetch("/api/menu-items"),
-        fetch("/api/admin/status"),
       ]);
-      const adminData = await adminRes.json().catch(() => null);
-      setAdmin({
-        enabled: !!adminData?.enabled,
-        authRequired: !!adminData?.authRequired,
-        authenticated: !!adminData?.authenticated,
-        setupRequired: !!adminData?.setupRequired,
-      });
       const infoData = await infoRes.json();
       const catsData: Category[] = await catsRes.json();
       const itemsData: MenuItem[] = await itemsRes.json();
@@ -60,17 +35,6 @@ export default function MenuPage() {
       setLoading(false);
     }
   }, [activeCategory]);
-
-  const refreshAdminStatus = useCallback(async () => {
-    const res = await fetch("/api/admin/status", { cache: "no-store" });
-    const data = await res.json().catch(() => null);
-    setAdmin({
-      enabled: !!data?.enabled,
-      authRequired: !!data?.authRequired,
-      authenticated: !!data?.authenticated,
-      setupRequired: !!data?.setupRequired,
-    });
-  }, []);
 
   useEffect(() => {
     fetchAll();
@@ -97,37 +61,6 @@ export default function MenuPage() {
     <div className="min-h-screen" style={{ background: "#f5f0eb" }}>
       {/* Header */}
       <header className="pt-10 pb-6 px-6 text-center relative">
-        {/* Admin button (only rendered when ADMIN_ENABLED=true on the server) */}
-        {admin.enabled && (
-        <div className="absolute top-4 right-4 flex items-center gap-2">
-          <a
-            href="/admin"
-            className="bg-white/80 hover:bg-white text-gray-600 hover:text-gray-900 rounded-full px-3 py-2 shadow transition-all flex items-center gap-1.5 text-xs font-bold"
-            title="Orders board"
-          >
-            <svg xmlns="http://www.w3.org/2000/svg" className="w-4 h-4" fill="none" viewBox="0 0 24 24" stroke="currentColor">
-              <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M9 5H7a2 2 0 00-2 2v12a2 2 0 002 2h10a2 2 0 002-2V7a2 2 0 00-2-2h-2M9 5a2 2 0 002 2h2a2 2 0 002-2M9 5a2 2 0 012-2h2a2 2 0 012 2" />
-            </svg>
-            Orders
-          </a>
-          <button
-            onClick={() => setAdminOpen(true)}
-            className="bg-white/80 hover:bg-white text-gray-500 hover:text-gray-800 rounded-full p-2 shadow transition-all"
-            title="Manage Menu"
-          >
-            <svg xmlns="http://www.w3.org/2000/svg" className="w-5 h-5" fill="none" viewBox="0 0 24 24" stroke="currentColor">
-              <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M10.325 4.317c.426-1.756 2.924-1.756 3.35 0a1.724 1.724 0 002.573 1.066c1.543-.94 3.31.826 2.37 2.37a1.724 1.724 0 001.065 2.572c1.756.426 1.756 2.924 0 3.35a1.724 1.724 0 00-1.066 2.573c.94 1.543-.826 3.31-2.37 2.37a1.724 1.724 0 00-2.572 1.065c-.426 1.756-2.924 1.756-3.35 0a1.724 1.724 0 00-2.573-1.066c-1.543.94-3.31-.826-2.37-2.37a1.724 1.724 0 00-1.065-2.572c-1.756-.426-1.756-2.924 0-3.35a1.724 1.724 0 001.066-2.573c-.94-1.543.826-3.31 2.37-2.37.996.608 2.296.07 2.572-1.065z" />
-              <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M15 12a3 3 0 11-6 0 3 3 0 016 0z" />
-            </svg>
-          </button>
-        </div>
-        )}
-
-        {info?.logoUrl && (
-          // eslint-disable-next-line @next/next/no-img-element
-          <img src={info.logoUrl} alt={info.name} className="mx-auto mb-3 max-h-24 w-auto object-contain" />
-        )}
-
         {/* Restaurant name */}
         <h1
           className="text-3xl font-black leading-tight mb-2 max-w-2xl mx-auto"
@@ -216,14 +149,6 @@ export default function MenuPage() {
         {filteredItems.length === 0 ? (
           <div className="text-center py-20">
             <p className="text-gray-400 text-lg">No items in this category yet.</p>
-            {admin.enabled && (
-              <button
-                onClick={() => setAdminOpen(true)}
-                className="mt-4 px-6 py-2 rounded-full text-sm font-medium text-amber-700 border border-amber-300 hover:bg-amber-50 transition"
-              >
-                + Add items
-              </button>
-            )}
           </div>
         ) : (
           <div className="grid grid-cols-2 gap-x-4 gap-y-12 max-w-2xl mx-auto">
@@ -277,34 +202,6 @@ export default function MenuPage() {
         />
       )}
 
-      {/* Admin: PIN screen → database setup (first run) → panel */}
-      {adminOpen && admin.enabled && !admin.authenticated && (
-        <AdminLogin
-          onClose={() => setAdminOpen(false)}
-          onSuccess={async () => {
-            await refreshAdminStatus();
-          }}
-        />
-      )}
-
-      {adminOpen && admin.enabled && admin.authenticated && admin.setupRequired && (
-        <SetupDialog
-          onClose={() => setAdminOpen(false)}
-          onDone={async () => {
-            await Promise.all([refreshAdminStatus(), fetchAll()]);
-          }}
-        />
-      )}
-
-      {adminOpen && admin.enabled && admin.authenticated && !admin.setupRequired && (
-        <AdminPanel
-          info={info}
-          categories={categories}
-          menuItems={menuItems}
-          onClose={() => setAdminOpen(false)}
-          onRefresh={fetchAll}
-        />
-      )}
     </div>
   );
 }

@@ -2,6 +2,7 @@
 
 import { useCallback, useEffect, useState } from "react";
 import { formatKhr, formatUsd } from "@/lib/money";
+import LogoutButton from "@/components/LogoutButton";
 
 type DayRow = { date: string; revenueCents: number; bills: number };
 type MonthRow = { month: string; revenueCents: number; bills: number };
@@ -72,9 +73,12 @@ export default function AdminAnalytics({ rate }: { rate: number }) {
                 Paid bills only · 1 USD = {rate.toLocaleString("en-US")} ៛
               </p>
             </div>
-            <a href="/admin" className="px-3 py-2 rounded-xl bg-white text-xs font-semibold text-gray-700 shadow-sm">
-              Bills
-            </a>
+            <div className="flex items-center gap-1.5">
+              <a href="/admin" className="px-3 py-2 rounded-xl bg-white text-xs font-semibold text-gray-700 shadow-sm">
+                Bills
+              </a>
+              <LogoutButton />
+            </div>
           </div>
 
           <div className="flex gap-1 mt-3">

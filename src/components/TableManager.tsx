@@ -1,6 +1,7 @@
 "use client";
 
 import { useRouter } from "next/navigation";
+import LogoutButton from "@/components/LogoutButton";
 import { useState } from "react";
 
 type Table = { id: number; number: string; token: string; sortOrder: number };
@@ -57,9 +58,12 @@ export default function TableManager({ tables, siteUrl }: { tables: Table[]; sit
             <h1 className="text-xl font-black text-gray-900">Tables & QR codes</h1>
             <p className="text-[11px] text-gray-500">Each table has its own link and QR code.</p>
           </div>
-          <a href="/admin" className="px-3 py-2 rounded-xl bg-white text-xs font-semibold text-gray-700 shadow-sm">
-            Orders
-          </a>
+          <div className="flex items-center gap-1.5">
+            <a href="/admin" className="px-3 py-2 rounded-xl bg-white text-xs font-semibold text-gray-700 shadow-sm">
+              Bills
+            </a>
+            <LogoutButton />
+          </div>
         </div>
 
         <div className="flex gap-2 mt-4">
