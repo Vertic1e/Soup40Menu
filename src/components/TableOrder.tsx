@@ -272,7 +272,7 @@ export default function TableOrder({
                   <p className="font-bold text-sm leading-tight text-gray-900 line-clamp-2 min-h-[2.5rem]">
                     {item.name}
                   </p>
-                  <p className="text-amber-700 font-semibold text-xs mt-1 min-h-[1rem]">
+                  <p className="text-amber-700 font-semibold text-xs mt-1 mb-4 min-h-[1rem]">
                     {cents > 0 && (
                       <>
                         {formatUsd(cents)}
