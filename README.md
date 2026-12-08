@@ -111,6 +111,17 @@ Tiger = 5000
   taken from the Loyverse POS screens (55 dishes and drinks, prices in riel,
   duplicates and `Variable` items already removed). Handy for a fresh database.
 
+### Order of categories on the customer page
+
+**Admin → Menu → Categories**: each row has **↑ ↓** arrows. Whatever order the
+list is in is the order the tabs appear on the customer menu, and it saves
+immediately (no Save button). Categories added later go to the bottom — move
+them up when you are ready.
+
+Behind it: `POST /api/categories/reorder` with `{ "order": [4, 1, 3, 2] }`
+(category ids, first = shown first). It rewrites every `sort_order` to
+`0..n-1`, so it also fixes rows that ended up sharing the same number.
+
 The endpoint behind it is `POST /api/menu-items/bulk` (admin cookie required):
 `{ "categoryId": 4, "items": [{ "name": "Tiger", "price": "5000" }] }` →
 `{ "created": 55, "skipped": [{ "name": "Tiger", "reason": "duplicate" }] }`.

@@ -41,6 +41,9 @@ export default function AdminPanel({ info, categories, menuItems, onClose, onRef
   const [editingCat, setEditingCat] = useState<Category | null>(null);
 
   // Menu item form
+  // Category ordering (the order customers see on the menu page)
+  const [moving, setMoving] = useState(false);
+
   const [itemForm, setItemForm] = useState({
     categoryId: categories[0]?.id ?? 0,
     name: "",
@@ -104,6 +107,25 @@ export default function AdminPanel({ info, categories, menuItems, onClose, onRef
       await onRefresh();
     } finally {
       setDeleting(null);
+    }
+  }
+
+  /** Swaps a category with its neighbour and saves the full order. */
+  async function moveCategory(index: number, direction: -1 | 1) {
+    const target = index + direction;
+    if (target < 0 || target >= categories.length) return;
+    const order = categories.map((cat) => cat.id);
+    [order[index], order[target]] = [order[target], order[index]];
+    setMoving(true);
+    try {
+      await fetch("/api/categories/reorder", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ order }),
+      });
+      await onRefresh();
+    } finally {
+      setMoving(false);
     }
   }
 
@@ -405,12 +427,37 @@ export default function AdminPanel({ info, categories, menuItems, onClose, onRef
               </div>
 
               {/* List */}
+              <p className="text-xs text-gray-500">
+                This is the order customers see. Use the arrows to move a category up or down.
+              </p>
               <div className="space-y-2">
-                {categories.map((cat) => (
+                {categories.map((cat, index) => (
                   <div key={cat.id} className="flex items-center gap-3 bg-white border border-gray-100 rounded-2xl px-4 py-3">
                     <span className="text-2xl">{cat.icon}</span>
                     <span className="flex-1 font-semibold text-gray-800">{cat.name}</span>
-                    <span className="text-xs text-gray-400">{menuItems.filter((i) => i.categoryId === cat.id).length} items</span>
+                    <span className="text-xs text-gray-400 hidden sm:inline">{menuItems.filter((i) => i.categoryId === cat.id).length} items</span>
+                    <div className="flex flex-col">
+                      <button
+                        onClick={() => moveCategory(index, -1)}
+                        disabled={index === 0 || moving}
+                        aria-label={`Move ${cat.name} up`}
+                        className="p-1 rounded-lg text-gray-400 hover:bg-gray-100 hover:text-gray-700 transition-all disabled:opacity-25 disabled:hover:bg-transparent"
+                      >
+                        <svg className="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                          <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2.5} d="M5 15l7-7 7 7" />
+                        </svg>
+                      </button>
+                      <button
+                        onClick={() => moveCategory(index, 1)}
+                        disabled={index === categories.length - 1 || moving}
+                        aria-label={`Move ${cat.name} down`}
+                        className="p-1 rounded-lg text-gray-400 hover:bg-gray-100 hover:text-gray-700 transition-all disabled:opacity-25 disabled:hover:bg-transparent"
+                      >
+                        <svg className="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                          <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2.5} d="M19 9l-7 7-7-7" />
+                        </svg>
+                      </button>
+                    </div>
                     <button onClick={() => startEditCat(cat)} className="p-1.5 rounded-lg hover:bg-amber-50 text-amber-600 transition-all">
                       <svg className="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
                         <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M11 5H6a2 2 0 00-2 2v11a2 2 0 002 2h11a2 2 0 002-2v-5m-1.414-9.414a2 2 0 112.828 2.828L11.828 15H9v-2.828l8.586-8.586z" />
