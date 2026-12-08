@@ -53,6 +53,9 @@ export function getDb(): NodePgDatabase {
         ? undefined
         : { rejectUnauthorized: false },
       max: 5,
+      // Keep the public page fast even when the database is unreachable.
+      connectionTimeoutMillis: 5000,
+      query_timeout: 5000,
     });
     globalForDb.__menuPgDb = drizzle(globalForDb.__menuPgPool);
     globalForDb.__menuPgUrl = url;
