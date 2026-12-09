@@ -159,7 +159,7 @@ export default function MenuPage() {
                 className="flex flex-col items-center text-center group"
               >
                 <div
-                  className="w-full aspect-square rounded-3xl overflow-hidden mb-3 relative"
+                  className="w-full aspect-[4/3] rounded-3xl overflow-hidden mb-3 relative"
                   style={{ background: "#ede9e3" }}
                 >
                   {item.imageUrl ? (
@@ -167,8 +167,7 @@ export default function MenuPage() {
                     <img
                       src={item.imageUrl}
                       alt={item.name}
-                      className="w-full h-full object-contain group-hover:scale-105 transition-transform duration-300"
-                      style={{ objectFit: "contain" }}
+                      className="w-full h-full object-cover group-hover:scale-105 transition-transform duration-300"
                     />
                   ) : (
                     <div className="w-full h-full flex items-center justify-center text-5xl">

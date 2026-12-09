@@ -74,6 +74,9 @@ export default function AdminPanel({
     hidden: false,
   });
   const [editingItem, setEditingItem] = useState<MenuItem | null>(null);
+  // dish being copied into another category + a short confirmation message
+  const [copyItem, setCopyItem] = useState<MenuItem | null>(null);
+  const [copyDone, setCopyDone] = useState<string | null>(null);
 
   // Only the bottom-sheet needs the page frozen behind it; the full-page editor
   // must keep scrolling or the last category can't be reached on a phone.
@@ -293,6 +296,30 @@ export default function AdminPanel({
         body: JSON.stringify({ order: ids }),
       });
       await onRefresh();
+    } finally {
+      setSaving(false);
+    }
+  }
+
+  /** Copy a dish into another category (photo, price and flags included). */
+  async function duplicateItem(item: MenuItem, categoryId: number) {
+    setSaving(true);
+    try {
+      const res = await fetch(`/api/menu-items/${item.id}/duplicate`, {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ categoryId }),
+      });
+      const data = await res.json().catch(() => ({}));
+      if (!res.ok) {
+        setCopyDone(data.error ?? "Could not copy the dish");
+        return;
+      }
+      const category = categories.find((cat) => cat.id === categoryId);
+      setCopyItem(null);
+      setCopyDone(`Copied “${item.name}” to ${category?.icon ?? ""} ${category?.name ?? "the category"}`);
+      await onRefresh();
+      window.setTimeout(() => setCopyDone(null), 3000);
     } finally {
       setSaving(false);
     }
@@ -1013,6 +1040,10 @@ export default function AdminPanel({
                         onReorder={reorderItems}
                         onEdit={startEditItem}
                         onDelete={deleteItem}
+                        onDuplicate={(item) => {
+                          setCopyDone(null);
+                          setCopyItem(item);
+                        }}
                       />
                     </div>
                   );
@@ -1022,6 +1053,70 @@ export default function AdminPanel({
           )}
         </div>
       </div>
+
+      {/* Copy a dish into another category */}
+      {copyItem && (
+        <div
+          className="fixed inset-0 z-[60] flex items-end sm:items-center justify-center px-0 sm:px-4"
+          style={{ background: "rgba(0,0,0,0.5)" }}
+          onClick={() => setCopyItem(null)}
+        >
+          <div
+            className="w-full sm:max-w-sm bg-white rounded-t-3xl sm:rounded-3xl p-5"
+            onClick={(event) => event.stopPropagation()}
+          >
+            <div className="flex items-start justify-between gap-3">
+              <div className="min-w-0">
+                <h3 className="font-bold text-gray-900">Copy dish</h3>
+                <p className="text-[11px] text-gray-400 truncate">
+                  {copyItem.name} → pick the category it should also appear in
+                </p>
+              </div>
+              <button
+                onClick={() => setCopyItem(null)}
+                className="w-8 h-8 shrink-0 rounded-full bg-gray-100 text-gray-500"
+              >
+                ✕
+              </button>
+            </div>
+
+            <div className="grid grid-cols-2 gap-2 mt-4">
+              {categories.map((category) => {
+                const isHome = category.id === copyItem.categoryId;
+                return (
+                  <button
+                    key={category.id}
+                    disabled={saving}
+                    onClick={() => duplicateItem(copyItem, category.id)}
+                    className={`py-3 px-2 rounded-2xl text-xs font-bold border text-center disabled:opacity-50 ${
+                      isHome
+                        ? "border-gray-200 bg-gray-50 text-gray-500"
+                        : "border-amber-200 bg-white text-gray-800"
+                    }`}
+                  >
+                    <span className="block text-lg leading-none mb-1">{category.icon}</span>
+                    {category.name}
+                    {isHome && <span className="block text-[10px] font-normal text-gray-400">same category</span>}
+                  </button>
+                );
+              })}
+            </div>
+
+            <p className="text-[10px] text-gray-400 mt-3 text-center">
+              The copy keeps the name, price, photo and staff-only flag and lands at the end of the
+              category. The original stays where it is.
+            </p>
+          </div>
+        </div>
+      )}
+
+      {copyDone && (
+        <div className="fixed bottom-4 left-0 right-0 z-[70] flex justify-center px-4">
+          <p className="bg-gray-900 text-white text-xs font-bold px-4 py-2.5 rounded-full shadow-lg">
+            {copyDone}
+          </p>
+        </div>
+      )}
     </div>
   );
 }
