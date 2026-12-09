@@ -212,8 +212,16 @@ once: the whole bill prints and the table is cleared for the next customer.
 
 - One card per open bill: table number, bill number, every line, total, and the
   kitchen note.
-- **Charge** — Dollars or Riel, cash received, change in both currencies →
-  prints the full bill and frees the table.
+- **Discount** — the charge screen always asks: the percentage you set in
+  Admin → Menu → Info is pre-filled (7 % out of the box) and can be changed or
+  cleared per bill. The discount is stored on the bill, so the paid list marks
+  `−7 %` and sales reports already count the money you actually took.
+- **Charge** — asks about the **discount** first: the field is pre-filled with
+  the restaurant's default percentage (7 % until you change it in
+  Admin → Menu → Info), and you can type another number, use a preset
+  (*No discount*, 5 %, 10 %) or step it up and down. The sheet shows
+  **Subtotal**, the **discount** in money, and the final **total due** in `$` and
+  `៛`; only then does **Charge** print the bill and free the table.
 - **+ Add dish** — staff can order for a table (a customer who prefers to point,
   or a walk-in). Tables with no open bill are listed as **Free tables** so a bill
   can be started from the counter.
@@ -259,7 +267,9 @@ much smaller toolbox.
 ### Receipts
 
 `/admin/receipt/<bill>`: 80 mm thermal layout showing the whole bill and the
-total in USD **and** KHR with the rate used. It opens automatically after
+total in USD **and** KHR with the rate used. When a discount was given it prints
+**Subtotal**, **Discount X %** (the money saved) and then the final **TOTAL**; a
+bill charged at 0 % only shows the total, exactly as before. It opens automatically after
 charging, and **Charge** is one tap — no cash entry, no change lines.
 
 ### Where everything lives

@@ -20,15 +20,44 @@ export async function PUT(req: Request) {
   if (denied) return denied;
   try {
     const db = getDb();
-    const body = await req.json();
+    const body = (await req.json()) as Record<string, unknown>;
+
+    // Only known fields are written, so a stray key cannot break the row.
+    type Patch = {
+      name?: string;
+      subtitle?: string | null;
+      phone?: string | null;
+      telegramUrl?: string | null;
+      locationUrl?: string | null;
+      wifiPassword?: string | null;
+      logoUrl?: string | null;
+      footerNote?: string | null;
+      discountPercent?: number;
+    };
+    const patch: Patch = {};
+    const texts = ["name", "subtitle", "phone", "telegramUrl", "locationUrl", "wifiPassword", "logoUrl", "footerNote"] as const;
+    for (const key of texts) {
+      const value = body[key];
+      if (value === undefined) continue;
+      if (key === "name") patch.name = String(value ?? "").trim() || "Restaurant";
+      else patch[key] = value === null ? null : String(value);
+    }
+    if (body.discountPercent !== undefined) {
+      const percent = Number(body.discountPercent);
+      if (Number.isFinite(percent)) patch.discountPercent = Math.max(0, Math.min(100, Math.round(percent)));
+    }
+
     const existing = await db.select().from(restaurantInfo).limit(1);
     if (existing.length === 0) {
-      const created = await db.insert(restaurantInfo).values(body).returning();
+      const created = await db
+        .insert(restaurantInfo)
+        .values({ ...patch, name: patch.name ?? "Restaurant" })
+        .returning();
       return NextResponse.json(created[0]);
     } else {
       const updated = await db
         .update(restaurantInfo)
-        .set({ ...body, updatedAt: new Date() })
+        .set({ ...patch, updatedAt: new Date() })
         .where(eq(restaurantInfo.id, existing[0].id))
         .returning();
       return NextResponse.json(updated[0]);

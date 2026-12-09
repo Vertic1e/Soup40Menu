@@ -20,6 +20,8 @@ export const restaurantInfo = pgTable("restaurant_info", {
   logoUrl: text("logo_url"),
   /** free text at the bottom of the customer view: hours, address, thanks… */
   footerNote: text("footer_note"),
+  /** pre-filled discount offered on the charge screen, in percent (0–100) */
+  discountPercent: integer("discount_percent").notNull().default(7),
   updatedAt: timestamp("updated_at").defaultNow(),
 });
 
@@ -102,6 +104,9 @@ export const orders = pgTable("orders", {
   paidAt: timestamp("paid_at"),
   paidCurrency: text("paid_currency"),
   paidAmountCents: integer("paid_amount_cents"),
+  /** discount taken at charge time: percent used and the money it took off */
+  discountPercent: integer("discount_percent").notNull().default(0),
+  discountCents: integer("discount_cents").notNull().default(0),
 });
 
 export const orderItems = pgTable("order_items", {

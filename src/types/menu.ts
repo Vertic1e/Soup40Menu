@@ -8,6 +8,8 @@ export interface RestaurantInfo {
   wifiPassword: string | null;
   logoUrl: string | null;
   footerNote: string | null;
+  /** pre-filled discount on the charge screen, in percent */
+  discountPercent: number;
   updatedAt: string | null;
 }
 

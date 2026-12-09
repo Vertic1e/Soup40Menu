@@ -40,6 +40,10 @@ export type OrderView = {
   paidAt: string | null;
   paidCurrency: string | null;
   paidAmountCents: number | null;
+  /** discount taken at charge time, in percent (0 when none) */
+  discountPercent: number;
+  /** the money that discount took off the bill, in USD cents */
+  discountCents: number;
   items: OrderItemView[];
 };
 
@@ -175,6 +179,8 @@ type OrderRow = {
   paidAt: Date | string | null;
   paidCurrency: string | null;
   paidAmountCents: number | null;
+  discountPercent: number;
+  discountCents: number;
 };
 
 async function hydrate(rows: OrderRow[]): Promise<OrderView[]> {
@@ -215,6 +221,8 @@ async function hydrate(rows: OrderRow[]): Promise<OrderView[]> {
     paidAt: toIso(row.paidAt),
     paidCurrency: row.paidCurrency,
     paidAmountCents: row.paidAmountCents,
+    discountPercent: row.discountPercent ?? 0,
+    discountCents: row.discountCents ?? 0,
     items: byOrder.get(row.id) ?? [],
   }));
 }
@@ -233,6 +241,8 @@ const orderSelect = {
   paidAt: ordersTable.paidAt,
   paidCurrency: ordersTable.paidCurrency,
   paidAmountCents: ordersTable.paidAmountCents,
+  discountPercent: ordersTable.discountPercent,
+  discountCents: ordersTable.discountCents,
 };
 
 export async function listOrders(options: {
@@ -488,6 +498,10 @@ export async function setOrderStatus(
     patch.paidAt = null;
     patch.paidCurrency = null;
     patch.paidAmountCents = null;
+    // a reopened bill is back to menu prices; the discount is chosen again at
+    // the next charge rather than silently sticking to the order
+    patch.discountPercent = 0;
+    patch.discountCents = 0;
   }
 
   if (status === "served") {
@@ -501,6 +515,50 @@ export async function setOrderStatus(
   }
 
   await db.update(ordersTable).set(patch).where(eq(ordersTable.id, id));
+  if (status === "open") await recomputeTotal(id);
+  return getOrder(id);
+}
+
+/**
+ * Charge a bill, optionally with a discount.
+ *
+ * The discount is a percentage of the bill, decided on the charge screen
+ * (pre-filled with the restaurant's default). `total_cents` becomes what the
+ * guest actually pays, so sales reports, the paid list and the receipt all use
+ * the discounted amount without further maths.
+ */
+export async function chargeOrder(
+  id: number,
+  payment: { currency: "USD" | "KHR"; discountPercent?: number },
+): Promise<OrderView | null> {
+  await ensureSchemaReady();
+  const db = getDb();
+  const [current] = await db
+    .select({ status: ordersTable.status, subtotal: ordersTable.totalCents })
+    .from(ordersTable)
+    .where(eq(ordersTable.id, id))
+    .limit(1);
+  if (!current) return null;
+  if (current.status === "paid" || current.status === "cancelled") return getOrder(id);
+
+  const percent = Math.max(0, Math.min(100, Math.round(Number(payment.discountPercent) || 0)));
+  const subtotal = Number(current.subtotal ?? 0);
+  const discountCents = Math.round((subtotal * percent) / 100);
+  const total = Math.max(0, subtotal - discountCents);
+
+  await db
+    .update(ordersTable)
+    .set({
+      status: "paid",
+      totalCents: total,
+      discountPercent: percent,
+      discountCents,
+      paidAt: new Date(),
+      paidCurrency: payment.currency,
+      paidAmountCents: total,
+      updatedAt: new Date(),
+    })
+    .where(eq(ordersTable.id, id));
   return getOrder(id);
 }
 
