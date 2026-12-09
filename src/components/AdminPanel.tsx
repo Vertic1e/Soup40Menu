@@ -52,7 +52,11 @@ export default function AdminPanel({
     icon: "🍽️",
     optionId: null,
   });
-  const [optionForm, setOptionForm] = useState({ name: "", icon: "🍽️" });
+  const [optionForm, setOptionForm] = useState<{ name: string; icon: string; imageUrl: string }>({
+    name: "",
+    icon: "🍽️",
+    imageUrl: "",
+  });
   const [editingOption, setEditingOption] = useState<MenuOption | null>(null);
   const [editingCat, setEditingCat] = useState<Category | null>(null);
 
@@ -171,6 +175,7 @@ export default function AdminPanel({
           body: JSON.stringify({
             name: optionForm.name,
             icon: optionForm.icon,
+            imageUrl: optionForm.imageUrl || null,
             sortOrder: editingOption.sortOrder,
           }),
         });
@@ -179,10 +184,14 @@ export default function AdminPanel({
         await fetch("/api/options", {
           method: "POST",
           headers: { "Content-Type": "application/json" },
-          body: JSON.stringify({ name: optionForm.name, icon: optionForm.icon }),
+          body: JSON.stringify({
+          name: optionForm.name,
+          icon: optionForm.icon,
+          imageUrl: optionForm.imageUrl || null,
+        }),
         });
       }
-      setOptionForm({ name: "", icon: "🍽️" });
+      setOptionForm({ name: "", icon: "🍽️", imageUrl: "" });
       await onRefresh();
     } finally {
       setSaving(false);
@@ -324,6 +333,32 @@ export default function AdminPanel({
         ctx.fillRect(0, 0, canvas.width, canvas.height);
         ctx.drawImage(img, 0, 0, canvas.width, canvas.height);
         setItemForm((f) => ({ ...f, imageUrl: canvas.toDataURL("image/jpeg", 0.85) }));
+      };
+      img.src = reader.result as string;
+    };
+    reader.readAsDataURL(file);
+  }
+
+  /** Option card photo: downscale to 700px and store as base64, like items. */
+  function handleOptionImageUpload(e: React.ChangeEvent<HTMLInputElement>) {
+    const file = e.target.files?.[0];
+    e.target.value = "";
+    if (!file) return;
+    const reader = new FileReader();
+    reader.onload = () => {
+      const img = new Image();
+      img.onload = () => {
+        const MAX = 700;
+        const scale = Math.min(1, MAX / Math.max(img.width, img.height));
+        const canvas = document.createElement("canvas");
+        canvas.width = Math.max(1, Math.round(img.width * scale));
+        canvas.height = Math.max(1, Math.round(img.height * scale));
+        const ctx = canvas.getContext("2d");
+        if (!ctx) return;
+        ctx.fillStyle = "#ffffff";
+        ctx.fillRect(0, 0, canvas.width, canvas.height);
+        ctx.drawImage(img, 0, 0, canvas.width, canvas.height);
+        setOptionForm((form) => ({ ...form, imageUrl: canvas.toDataURL("image/jpeg", 0.85) }));
       };
       img.src = reader.result as string;
     };
@@ -525,7 +560,46 @@ export default function AdminPanel({
                   />
                 </div>
                 <div>
-                  <label className={labelClass}>Icon</label>
+                  <label className={labelClass}>Photo (optional)</label>
+                  <label className="flex items-center justify-center gap-2 w-full border border-dashed border-amber-300 bg-amber-50/50 hover:bg-amber-50 text-amber-800 rounded-xl px-4 py-3 text-sm font-semibold cursor-pointer transition-all">
+                    <svg className="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                      <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M4 16v2a2 2 0 002 2h12a2 2 0 002-2v-2M12 12V4m0 0L8 8m4-4l4 4" />
+                    </svg>
+                    Upload a photo
+                    <input type="file" accept="image/*" className="hidden" onChange={handleOptionImageUpload} />
+                  </label>
+                  <input
+                    className={`${inputClass} mt-2`}
+                    value={optionForm.imageUrl.startsWith("data:") ? "" : optionForm.imageUrl}
+                    onChange={(e) => setOptionForm({ ...optionForm, imageUrl: e.target.value })}
+                    placeholder="…or paste an image URL https://..."
+                  />
+                  {optionForm.imageUrl && (
+                    <div className="mt-2 flex items-center gap-3">
+                      <div className="w-16 h-16 rounded-xl overflow-hidden border border-gray-200 bg-white flex items-center justify-center">
+                        {/* eslint-disable-next-line @next/next/no-img-element */}
+                        <img src={optionForm.imageUrl} alt="preview" className="w-full h-full object-cover" />
+                      </div>
+                      <button
+                        type="button"
+                        onClick={() => setOptionForm({ ...optionForm, imageUrl: "" })}
+                        className="text-xs text-red-500 hover:text-red-700 font-semibold"
+                      >
+                        Remove photo
+                      </button>
+                      {optionForm.imageUrl.startsWith("data:") && (
+                        <span className="text-xs text-green-600 font-medium">
+                          Embedded · ~{Math.round(optionForm.imageUrl.length / 1024)} KB
+                        </span>
+                      )}
+                    </div>
+                  )}
+                  <p className="text-[11px] text-gray-400 mt-1.5">
+                    Shown on the card customers tap after scanning. Without one the emoji below is used.
+                  </p>
+                </div>
+                <div>
+                  <label className={labelClass}>Icon (used when there is no photo)</label>
                   <div className="flex flex-wrap gap-2">
                     {ICON_OPTIONS.map((icon) => (
                       <button
@@ -559,7 +633,7 @@ export default function AdminPanel({
                       className={btnSecondary}
                       onClick={() => {
                         setEditingOption(null);
-                        setOptionForm({ name: "", icon: "🍽️" });
+                        setOptionForm({ name: "", icon: "🍽️", imageUrl: "" });
                       }}
                     >
                       Cancel
@@ -585,7 +659,16 @@ export default function AdminPanel({
                           key={option.id}
                           className="flex items-center gap-3 bg-white border border-gray-100 rounded-2xl px-4 py-3"
                         >
-                          <span className="text-2xl">{option.icon}</span>
+                          {option.imageUrl ? (
+                            // eslint-disable-next-line @next/next/no-img-element
+                            <img
+                              src={option.imageUrl}
+                              alt={option.name}
+                              className="w-10 h-10 rounded-xl object-cover flex-shrink-0"
+                            />
+                          ) : (
+                            <span className="text-2xl w-10 text-center">{option.icon}</span>
+                          )}
                           <div className="flex-1 min-w-0">
                             <p className="font-semibold text-gray-800 truncate">{option.name}</p>
                             <p className="text-[11px] text-gray-400 truncate">
@@ -619,7 +702,11 @@ export default function AdminPanel({
                           <button
                             onClick={() => {
                               setEditingOption(option);
-                              setOptionForm({ name: option.name, icon: option.icon });
+                              setOptionForm({
+                                name: option.name,
+                                icon: option.icon,
+                                imageUrl: option.imageUrl ?? "",
+                              });
                             }}
                             className="p-1.5 rounded-lg hover:bg-amber-50 text-amber-600 transition-all"
                             aria-label={`Edit ${option.name}`}

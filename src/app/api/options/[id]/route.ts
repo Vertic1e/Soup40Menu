@@ -19,6 +19,7 @@ export async function PUT(req: Request, { params }: { params: Promise<{ id: stri
       .set({
         name,
         icon: String(body.icon ?? "🍽️").slice(0, 8) || "🍽️",
+        imageUrl: body.imageUrl ? String(body.imageUrl) : null,
         sortOrder: Number.isFinite(Number(body.sortOrder)) ? Number(body.sortOrder) : 0,
       })
       .where(eq(menuOptions.id, Number(id)))

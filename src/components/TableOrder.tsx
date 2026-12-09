@@ -248,7 +248,7 @@ export default function TableOrder({
           <p className="text-gray-500 text-sm mt-1">Choose one to see the right menu</p>
         </header>
 
-        <div className="max-w-md mx-auto space-y-3">
+        <div className="max-w-2xl mx-auto grid grid-cols-2 sm:grid-cols-3 gap-3">
           {options.map((option) => {
             const sections = categories.filter(
               (cat) => cat.optionId === null || cat.optionId === option.id,
@@ -268,16 +268,24 @@ export default function TableOrder({
                   );
                   setActiveCategory(first?.id ?? null);
                 }}
-                className="w-full flex items-center gap-4 bg-white rounded-3xl px-5 py-5 shadow-sm active:scale-[0.99] transition"
+                className="bg-white rounded-3xl overflow-hidden shadow-sm active:scale-[0.98] transition flex flex-col text-left"
               >
-                <span className="text-3xl">{option.icon}</span>
-                <span className="flex-1 text-left">
-                  <span className="block text-lg font-bold text-gray-900">{option.name}</span>
-                  <span className="block text-xs text-gray-400">
+                <div className="w-full aspect-[4/3] relative" style={{ background: "#ede9e3" }}>
+                  {option.imageUrl ? (
+                    // eslint-disable-next-line @next/next/no-img-element
+                    <img src={option.imageUrl} alt={option.name} className="w-full h-full object-cover" />
+                  ) : (
+                    <div className="w-full h-full flex items-center justify-center text-5xl">
+                      {option.icon}
+                    </div>
+                  )}
+                </div>
+                <div className="px-3 py-3">
+                  <p className="font-bold text-sm text-gray-900 leading-tight line-clamp-2">{option.name}</p>
+                  <p className="text-[11px] text-gray-400 mt-1">
                     {sections} {sections === 1 ? "section" : "sections"}
-                  </span>
-                </span>
-                <span className="text-gray-300 text-2xl leading-none">›</span>
+                  </p>
+                </div>
               </button>
             );
           })}

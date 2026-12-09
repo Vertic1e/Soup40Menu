@@ -19,6 +19,8 @@ export interface MenuOption {
   id: number;
   name: string;
   icon: string;
+  /** photo shown on the option card (URL or base64 data URL) */
+  imageUrl: string | null;
   sortOrder: number;
   createdAt?: string | null;
 }
