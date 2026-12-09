@@ -44,7 +44,6 @@ export default function AdminPanel({
     wifiPassword: info?.wifiPassword ?? "",
     logoUrl: info?.logoUrl ?? "",
     footerNote: info?.footerNote ?? "",
-    discountPercent: String(info?.discountPercent ?? 7),
   });
 
   // Category form
@@ -489,24 +488,6 @@ export default function AdminPanel({
               <div>
                 <label className={labelClass}>WiFi Password</label>
                 <input className={inputClass} value={resForm.wifiPassword} onChange={(e) => setResForm({ ...resForm, wifiPassword: e.target.value })} placeholder="wifi password" />
-              </div>
-
-              <div>
-                <label className={labelClass}>Discount at charge (%)</label>
-                <input
-                  type="number"
-                  min={0}
-                  max={100}
-                  step={1}
-                  inputMode="numeric"
-                  className={inputClass}
-                  value={resForm.discountPercent}
-                  onChange={(e) => setResForm({ ...resForm, discountPercent: e.target.value })}
-                  placeholder="7"
-                />
-                <p className="text-[11px] text-gray-400 mt-1">
-                  Pre-filled on the charge screen. The cashier can change it or clear it per bill.
-                </p>
               </div>
 
               <div>

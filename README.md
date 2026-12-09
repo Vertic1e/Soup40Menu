@@ -212,16 +212,14 @@ once: the whole bill prints and the table is cleared for the next customer.
 
 - One card per open bill: table number, bill number, every line, total, and the
   kitchen note.
-- **Discount** — the charge screen always asks: the percentage you set in
-  Admin → Menu → Info is pre-filled (7 % out of the box) and can be changed or
-  cleared per bill. The discount is stored on the bill, so the paid list marks
-  `−7 %` and sales reports already count the money you actually took.
-- **Charge** — asks about the **discount** first: the field is pre-filled with
-  the restaurant's default percentage (7 % until you change it in
-  Admin → Menu → Info), and you can type another number, use a preset
-  (*No discount*, 5 %, 10 %) or step it up and down. The sheet shows
-  **Subtotal**, the **discount** in money, and the final **total due** in `$` and
-  `៛`; only then does **Charge** print the bill and free the table.
+- **Discount** — the charge screen always asks, starting on **No discount**
+  with four one-tap choices: **No discount**, **7 %**, **15 %**, **20 %** (or
+  type another number / step it with − and +). The discount is stored on the
+  bill, so the paid list marks `−7 %` and sales reports already count the money
+  you actually took.
+- **Charge** — opens on the discount first: the sheet shows **Subtotal**, the
+  **discount** in money and the final **total due** in `$` and `៛`; only then
+  does **Charge** print the bill and free the table.
 - **+ Add dish** — staff can order for a table (a customer who prefers to point,
   or a walk-in). Tables with no open bill are listed as **Free tables** so a bill
   can be started from the counter.
