@@ -29,8 +29,8 @@ export interface Category {
   id: number;
   name: string;
   icon: string;
-  /** null = shown under every option */
-  optionId: number | null;
+  /** options this section belongs to; empty = shown under every option */
+  optionIds: number[];
   sortOrder: number;
   createdAt: string | null;
 }

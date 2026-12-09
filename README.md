@@ -167,9 +167,10 @@ Some places want the guest to choose before browsing: **Dine in / Takeaway**,
 - **Customer cards are a grid** — two per row on a phone, three on a tablet,
   each a square-ish photo with the option name and how many sections it holds.
 - **Admin → Menu → Categories**: each category has a **Shown after choosing**
-  dropdown. Pick one option, or leave it on **All options** so the category
-  appears whichever card the guest taps. The category list shows the choice as a
-  small badge.
+  row of toggle chips. Tap **one** option, **several** at once (e.g. *Drinks*
+  under both *Dine in* and *Takeaway*), or none so the category appears
+  whichever card the guest taps. The category list shows every assignment as a
+  small badge, and the Options tab tells you which categories each option holds.
 - **Customer, after scanning a table QR**: a screen with one big card per option
   and how many sections each has. Tapping one shows only that option's
   categories, with a **‹icon› name · change** chip next to the table number to go
@@ -180,7 +181,10 @@ Some places want the guest to choose before browsing: **Dine in / Takeaway**,
 
 Endpoints (admin cookie required for writes): `GET/POST /api/options`,
 `PUT/DELETE /api/options/<id>`, `POST /api/options/reorder`
-`{ "order": [2, 1] }`. Categories carry `optionId` (`null` = every option).
+`{ "order": [2, 1] }`. Categories carry **`optionIds`** (an array; `[]` = every
+option) backed by the `category_options` join table. Databases that used the old
+single `categories.option_id` column are migrated automatically on first
+request: the values are copied into the join table and the column is dropped.
 
 The endpoint behind it is `POST /api/menu-items/bulk` (admin cookie required):
 `{ "categoryId": 4, "items": [{ "name": "Tiger", "price": "5000" }] }` →

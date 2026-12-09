@@ -34,9 +34,14 @@ create table if not exists categories (
   id serial primary key,
   name text not null,
   icon text not null default '🍽️',
-  option_id integer references menu_options(id) on delete set null,
   sort_order integer not null default 0,
   created_at timestamp default now()
+);
+
+create table if not exists category_options (
+  category_id integer not null references categories(id) on delete cascade,
+  option_id integer not null references menu_options(id) on delete cascade,
+  primary key (category_id, option_id)
 );
 
 create table if not exists menu_items (
@@ -120,7 +125,23 @@ begin
       created_at timestamp default now()
     );
     alter table menu_options add column if not exists image_url text;
-    alter table categories add column if not exists option_id integer references menu_options(id) on delete set null;
+
+    create table if not exists category_options (
+      category_id integer not null references categories(id) on delete cascade,
+      option_id integer not null references menu_options(id) on delete cascade,
+      primary key (category_id, option_id)
+    );
+
+    -- Fold the old one-option-per-category column into the join table, then drop it.
+    if exists (
+      select 1 from information_schema.columns
+      where table_schema = 'public' and table_name = 'categories' and column_name = 'option_id'
+    ) then
+      insert into category_options (category_id, option_id)
+      select id, option_id from categories where option_id is not null
+      on conflict do nothing;
+      alter table categories drop column option_id;
+    end if;
   end if;
 
   if exists (select 1 from information_schema.tables where table_schema = 'public' and table_name = 'order_items') then
