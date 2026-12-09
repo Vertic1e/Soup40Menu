@@ -31,6 +31,7 @@ export async function POST(req: Request) {
       .values({
         name,
         icon: String(body.icon ?? "🍽️").slice(0, 8) || "🍽️",
+        imageUrl: body.imageUrl ? String(body.imageUrl) : null,
         sortOrder: existing.length,
       })
       .returning();

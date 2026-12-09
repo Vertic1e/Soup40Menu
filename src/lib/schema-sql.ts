@@ -25,6 +25,7 @@ create table if not exists menu_options (
   id serial primary key,
   name text not null,
   icon text not null default '🍽️',
+  image_url text,
   sort_order integer not null default 0,
   created_at timestamp default now()
 );
@@ -114,9 +115,11 @@ begin
       id serial primary key,
       name text not null,
       icon text not null default '🍽️',
+      image_url text,
       sort_order integer not null default 0,
       created_at timestamp default now()
     );
+    alter table menu_options add column if not exists image_url text;
     alter table categories add column if not exists option_id integer references menu_options(id) on delete set null;
   end if;
 

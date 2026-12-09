@@ -158,9 +158,14 @@ meals, a bottle the kitchen keeps behind the bar, an off-menu special.
 Some places want the guest to choose before browsing: **Dine in / Takeaway**,
 **Food / Drinks**, lunch vs. dinner. That is what options are.
 
-- **Admin → Menu → Options**: add an option (name + emoji), rename it, move it up
-  or down, delete it. The list order is the order the cards appear after the
-  scan.
+- **Admin → Menu → Options**: add an option (name, optional **photo**, emoji),
+  rename it, move it up or down, delete it. The list order is the order the
+  cards appear after the scan.
+- **Photos**: upload from the phone (downscaled to 700px and stored in the
+  database as base64, like dish photos) or paste an image URL. Without one the
+  card shows the emoji on a soft background.
+- **Customer cards are a grid** — two per row on a phone, three on a tablet,
+  each a square-ish photo with the option name and how many sections it holds.
 - **Admin → Menu → Categories**: each category has a **Shown after choosing**
   dropdown. Pick one option, or leave it on **All options** so the category
   appears whichever card the guest taps. The category list shows the choice as a
