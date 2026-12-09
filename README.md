@@ -133,6 +133,20 @@ category with the pencil button instead.
 Behind it: `POST /api/menu-items/reorder` with `{ "order": [31, 14, 22] }`
 (menu item ids in display order, for one category).
 
+### Copying a dish into another category
+
+The **⧉** button on a dish row in **Admin → Menu → Items** copies it: pick the
+category from the grid that opens and the copy lands at the end of that list.
+Name, price, description, photo and the staff-only flag come along; the original
+stays where it was. Handy for a dish sold in two sections (a drink that belongs
+under *Drinks* and *Takeaway*).
+
+Behind it: `POST /api/menu-items/<id>/duplicate` with `{ "categoryId": 3 }` →
+`{ "item": { … } }` (admin cookie required).
+
+Dish photos fill their card: the picture box on the customer pages is **4:3** and
+the photo is cropped to cover it, so there are no empty bands above and below.
+
 ### Staff-only dishes (hidden items)
 
 Some things are sold but should not be printed on the customer menu — staff

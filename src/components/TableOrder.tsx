@@ -382,10 +382,15 @@ export default function TableOrder({
                 key={item.id}
                 className={`bg-white rounded-3xl overflow-hidden shadow-sm flex flex-col h-full ${soldOut ? "opacity-60" : ""}`}
               >
-                <div className="w-full aspect-square relative" style={{ background: "#ede9e3" }}>
+                <div className="w-full aspect-[4/3] relative" style={{ background: "#ede9e3" }}>
                   {item.imageUrl ? (
                     // eslint-disable-next-line @next/next/no-img-element
-                    <img src={item.imageUrl} alt={item.name} className="w-full h-full object-contain" />
+                    <img
+                      src={item.imageUrl}
+                      alt={item.name}
+                      className="w-full h-full object-cover"
+                      loading="lazy"
+                    />
                   ) : (
                     <div className="w-full h-full flex items-center justify-center text-4xl">
                       {categories.find((category) => category.id === item.categoryId)?.icon ?? "🍽️"}
