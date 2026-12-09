@@ -44,7 +44,7 @@ function timeOf(iso: string | null): string {
   return new Date(iso).toLocaleTimeString("en-GB", { hour: "2-digit", minute: "2-digit" });
 }
 
-export default function AdminOrders({ rate, defaultDiscount }: { rate: number; defaultDiscount: number }) {
+export default function AdminOrders({ rate }: { rate: number }) {
   const [tab, setTab] = useState<(typeof TABS)[number]["id"]>("active");
   const [orders, setOrders] = useState<Order[]>([]);
   const [tables, setTables] = useState<Table[]>([]);
@@ -531,7 +531,6 @@ export default function AdminOrders({ rate, defaultDiscount }: { rate: number; d
         <PaymentSheet
           order={payOrder}
           rate={rate}
-          defaultDiscount={defaultDiscount}
           onClose={() => setPayOrder(null)}
           onPaid={async (discountPercent) => {
             const updated = await patchOrder(payOrder.id, {
@@ -614,20 +613,18 @@ export default function AdminOrders({ rate, defaultDiscount }: { rate: number; d
 function PaymentSheet({
   order,
   rate,
-  defaultDiscount,
   onClose,
   onPaid,
 }: {
   order: Order;
   rate: number;
-  defaultDiscount: number;
   onClose: () => void;
   onPaid: (discountPercent: number) => Promise<void>;
 }) {
   const [busy, setBusy] = useState(false);
-  // Pre-filled with the restaurant's default (Admin → Menu → Info), editable
-  // or cleared for this bill only.
-  const [percent, setPercent] = useState(String(defaultDiscount));
+  // Starts on "No discount"; the cashier picks one of the house presets or
+  // types another percentage for this bill only.
+  const [percent, setPercent] = useState("0");
 
   const subtotal = order.items.reduce((sum, item) => sum + item.unitPriceCents * item.quantity, 0);
   const pct = Math.max(0, Math.min(100, Math.round(Number(percent) || 0)));
@@ -648,9 +645,7 @@ function PaymentSheet({
     }
   }
 
-  const presets = Array.from(new Set([defaultDiscount, 0, 5, 10])).filter(
-    (value) => value >= 0 && value <= 100,
-  );
+  const presets = [0, 7, 15, 20];
 
   return (
     <div className="fixed inset-0 z-50 flex items-end sm:items-center justify-center" style={{ background: "rgba(0,0,0,0.55)" }}>
@@ -697,12 +692,12 @@ function PaymentSheet({
               </button>
             </div>
           </div>
-          <div className="flex gap-1.5 mt-2">
+          <div className="grid grid-cols-2 gap-1.5 mt-2">
             {presets.map((value) => (
               <button
                 key={value}
                 onClick={() => setPct(value)}
-                className={`flex-1 py-2 rounded-xl text-xs font-bold ${
+                className={`py-2 rounded-xl text-xs font-bold ${
                   pct === value ? "bg-amber-500 text-white" : "bg-white text-gray-600 border border-amber-200"
                 }`}
               >
