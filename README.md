@@ -222,7 +222,13 @@ once: the whole bill prints and the table is cleared for the next customer.
 - **Cancel** — clears the table without payment (with confirmation).
 - **Sold out** — a switch list of every dish; turning one off hides it from
   ordering instantly, in both the menu and the ordering page.
-- **Tables** — QR codes, add/delete tables, printable table cards.
+- **Tables** — QR codes, add/rename/delete tables, printable table cards. Tap a
+  table number (or its ✏️) to rename it: the link inside the QR code never
+  changes, so cards already stuck on the tables keep working — just reprint the
+  sheet so the printed number matches. Renaming to a number that already exists
+  is refused. **Print** produces a 3 × 3 grid per A4 sheet with dashed cut lines;
+  the QR codes are drawn as vector graphics on the server, so a code can never
+  come out blank on paper.
 
 ### Receipts
 
@@ -239,7 +245,7 @@ charging, and **Charge** is one tap — no cash entry, no change lines.
 | `/admin` | staff (PIN) | bills board, sold out, navigation |
 | `/admin/menu` | staff (PIN) | restaurant info, categories, items |
 | `/admin/analytics` | staff (PIN) | day-by-day and month-by-month sales |
-| `/admin/tables` | staff (PIN) | table QR codes |
+| `/admin/tables` | staff (PIN) | table QR codes, rename tables, print sheet |
 
 **Log out** sits in the top-right of every admin page; it clears the session cookie
 and returns to the PIN screen, so handing the phone to a waiter does not expose

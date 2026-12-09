@@ -120,6 +120,25 @@ export async function createTable(number: string): Promise<TableView> {
   return row;
 }
 
+/**
+ * Renames a table. The token (and therefore every printed QR code) is kept, so a
+ * sheet printed earlier still opens the right table — only the label changes.
+ */
+export async function updateTableNumber(id: number, number: string): Promise<TableView | null> {
+  await ensureSchemaReady();
+  const [row] = await getDb()
+    .update(tablesTable)
+    .set({ number })
+    .where(eq(tablesTable.id, id))
+    .returning({
+      id: tablesTable.id,
+      number: tablesTable.number,
+      token: tablesTable.token,
+      sortOrder: tablesTable.sortOrder,
+    });
+  return row ?? null;
+}
+
 export async function deleteTable(id: number): Promise<void> {
   await ensureSchemaReady();
   await getDb().delete(tablesTable).where(eq(tablesTable.id, id));
