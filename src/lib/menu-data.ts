@@ -56,6 +56,7 @@ export function staticRestaurantInfo(): RestaurantInfo | null {
     wifiPassword: restaurant.wifiPassword ?? null,
     logoUrl: restaurant.logoUrl ?? null,
     footerNote: restaurant.footerNote ?? null,
+    discountPercent: 7,
     updatedAt: null,
   };
 }

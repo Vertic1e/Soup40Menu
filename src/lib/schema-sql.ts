@@ -14,6 +14,7 @@ create table if not exists restaurant_info (
   wifi_password text,
   logo_url text,
   footer_note text,
+  discount_percent integer not null default 7,
   updated_at timestamp default now()
 );
 
@@ -78,7 +79,9 @@ create table if not exists orders (
   served_at timestamp,
   paid_at timestamp,
   paid_currency text,
-  paid_amount_cents integer
+  paid_amount_cents integer,
+  discount_percent integer not null default 0,
+  discount_cents integer not null default 0
 );
 
 create table if not exists order_items (
@@ -109,6 +112,7 @@ begin
   if exists (select 1 from information_schema.tables where table_schema = 'public' and table_name = 'restaurant_info') then
     alter table restaurant_info add column if not exists logo_url text;
     alter table restaurant_info add column if not exists footer_note text;
+    alter table restaurant_info add column if not exists discount_percent integer not null default 7;
   end if;
 
   if exists (select 1 from information_schema.tables where table_schema = 'public' and table_name = 'menu_items') then
@@ -142,6 +146,11 @@ begin
       on conflict do nothing;
       alter table categories drop column option_id;
     end if;
+  end if;
+
+  if exists (select 1 from information_schema.tables where table_schema = 'public' and table_name = 'orders') then
+    alter table orders add column if not exists discount_percent integer not null default 0;
+    alter table orders add column if not exists discount_cents integer not null default 0;
   end if;
 
   if exists (select 1 from information_schema.tables where table_schema = 'public' and table_name = 'order_items') then

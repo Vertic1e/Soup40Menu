@@ -25,6 +25,8 @@ type Order = {
   paidAt: string | null;
   paidCurrency: string | null;
   paidAmountCents: number | null;
+  discountPercent: number;
+  discountCents: number;
   note: string | null;
   items: OrderItem[];
 };
@@ -42,7 +44,7 @@ function timeOf(iso: string | null): string {
   return new Date(iso).toLocaleTimeString("en-GB", { hour: "2-digit", minute: "2-digit" });
 }
 
-export default function AdminOrders({ rate }: { rate: number }) {
+export default function AdminOrders({ rate, defaultDiscount }: { rate: number; defaultDiscount: number }) {
   const [tab, setTab] = useState<(typeof TABS)[number]["id"]>("active");
   const [orders, setOrders] = useState<Order[]>([]);
   const [tables, setTables] = useState<Table[]>([]);
@@ -485,6 +487,7 @@ export default function AdminOrders({ rate }: { rate: number }) {
                     </p>
                     <p className="text-[11px] text-gray-400">
                       {timeOf(order.paidAt ?? order.createdAt)} · {order.items.length} lines
+                      {order.discountCents > 0 && ` · −${order.discountPercent}%`}
                     </p>
                   </div>
                 </div>
@@ -528,11 +531,12 @@ export default function AdminOrders({ rate }: { rate: number }) {
         <PaymentSheet
           order={payOrder}
           rate={rate}
+          defaultDiscount={defaultDiscount}
           onClose={() => setPayOrder(null)}
-          onPaid={async () => {
+          onPaid={async (discountPercent) => {
             const updated = await patchOrder(payOrder.id, {
               status: "paid",
-              payment: { currency: "USD", amountCents: payOrder.totalCents },
+              payment: { currency: "USD", discountPercent },
             });
             setPayOrder(null);
             if (updated) window.open(`/admin/receipt/${updated.id}`, "_blank", "noopener");
@@ -610,41 +614,124 @@ export default function AdminOrders({ rate }: { rate: number }) {
 function PaymentSheet({
   order,
   rate,
+  defaultDiscount,
   onClose,
   onPaid,
 }: {
   order: Order;
   rate: number;
+  defaultDiscount: number;
   onClose: () => void;
-  onPaid: () => Promise<void>;
+  onPaid: (discountPercent: number) => Promise<void>;
 }) {
   const [busy, setBusy] = useState(false);
+  // Pre-filled with the restaurant's default (Admin → Menu → Info), editable
+  // or cleared for this bill only.
+  const [percent, setPercent] = useState(String(defaultDiscount));
 
-  async function confirm() {
+  const subtotal = order.items.reduce((sum, item) => sum + item.unitPriceCents * item.quantity, 0);
+  const pct = Math.max(0, Math.min(100, Math.round(Number(percent) || 0)));
+  const discountCents = Math.round((subtotal * pct) / 100);
+  const total = Math.max(0, subtotal - discountCents);
+
+  function setPct(value: number) {
+    setPercent(String(Math.max(0, Math.min(100, value))));
+  }
+
+  async function charge() {
+    if (busy) return;
     setBusy(true);
     try {
-      await onPaid();
+      await onPaid(pct);
     } finally {
       setBusy(false);
     }
   }
 
+  const presets = Array.from(new Set([defaultDiscount, 0, 5, 10])).filter(
+    (value) => value >= 0 && value <= 100,
+  );
+
   return (
     <div className="fixed inset-0 z-50 flex items-end sm:items-center justify-center" style={{ background: "rgba(0,0,0,0.55)" }}>
-      <div className="w-full sm:max-w-sm bg-white rounded-t-3xl sm:rounded-3xl p-5">
+      <div className="w-full sm:max-w-sm bg-white rounded-t-3xl sm:rounded-3xl p-5 max-h-[92vh] overflow-y-auto">
         <div className="flex items-center justify-between">
           <h3 className="font-bold text-gray-900">Charge · Table {order.tableNumber}</h3>
           <button onClick={onClose} className="w-8 h-8 rounded-full bg-gray-100 text-gray-500">✕</button>
         </div>
         <p className="text-[11px] text-gray-400 mt-0.5">Bill #{order.id}</p>
 
-        <div className="mt-4 rounded-2xl bg-gray-50 p-5 text-center">
-          <p className="text-[11px] uppercase tracking-wide text-gray-400 font-bold">Total due</p>
-          <p className="text-4xl font-black text-gray-900 leading-tight">{formatUsd(order.totalCents)}</p>
-          <p className="text-base text-gray-500">{formatKhr(order.totalCents, rate)}</p>
+        {/* Discount, asked before every charge */}
+        <div className="mt-4 rounded-2xl border border-amber-200 bg-amber-50/60 p-3">
+          <div className="flex items-center justify-between">
+            <p className="text-[11px] uppercase tracking-wide text-amber-800 font-black">Discount</p>
+            <div className="flex items-center gap-1.5">
+              <button
+                onClick={() => setPct(pct - 1)}
+                disabled={pct <= 0}
+                aria-label="Less discount"
+                className="w-9 h-9 rounded-xl bg-white border border-amber-200 text-amber-700 font-black disabled:opacity-40"
+              >
+                −
+              </button>
+              <div className="flex items-baseline gap-0.5 rounded-xl bg-white border border-amber-200 px-2 py-1.5">
+                <input
+                  type="number"
+                  min={0}
+                  max={100}
+                  inputMode="numeric"
+                  value={percent}
+                  onChange={(event) => setPercent(event.target.value)}
+                  onBlur={() => setPercent(String(pct))}
+                  className="w-10 text-center text-lg font-black text-gray-900 focus:outline-none"
+                />
+                <span className="text-xs font-bold text-gray-500">%</span>
+              </div>
+              <button
+                onClick={() => setPct(pct + 1)}
+                disabled={pct >= 100}
+                aria-label="More discount"
+                className="w-9 h-9 rounded-xl bg-white border border-amber-200 text-amber-700 font-black disabled:opacity-40"
+              >
+                +
+              </button>
+            </div>
+          </div>
+          <div className="flex gap-1.5 mt-2">
+            {presets.map((value) => (
+              <button
+                key={value}
+                onClick={() => setPct(value)}
+                className={`flex-1 py-2 rounded-xl text-xs font-bold ${
+                  pct === value ? "bg-amber-500 text-white" : "bg-white text-gray-600 border border-amber-200"
+                }`}
+              >
+                {value === 0 ? "No discount" : `${value}%`}
+              </button>
+            ))}
+          </div>
         </div>
 
-        <ul className="mt-4 space-y-1 max-h-40 overflow-y-auto">
+        <div className="mt-3 rounded-2xl bg-gray-50 p-4">
+          <div className="flex justify-between text-xs text-gray-500">
+            <span>Subtotal</span>
+            <span>{formatUsd(subtotal)}</span>
+          </div>
+          {discountCents > 0 && (
+            <div className="flex justify-between text-xs text-emerald-700 mt-1">
+              <span>Discount {pct}%</span>
+              <span>−{formatUsd(discountCents)}</span>
+            </div>
+          )}
+          <div className="border-t border-gray-200 my-2" />
+          <div className="text-center">
+            <p className="text-[11px] uppercase tracking-wide text-gray-400 font-bold">Total due</p>
+            <p className="text-4xl font-black text-gray-900 leading-tight">{formatUsd(total)}</p>
+            <p className="text-base text-gray-500">{formatKhr(total, rate)}</p>
+          </div>
+        </div>
+
+        <ul className="mt-3 space-y-1 max-h-32 overflow-y-auto">
           {order.items.map((item) => (
             <li key={item.id} className="flex justify-between text-xs text-gray-600">
               <span>{item.quantity} × {item.name}</span>
@@ -654,11 +741,11 @@ function PaymentSheet({
         </ul>
 
         <button
-          onClick={confirm}
+          onClick={charge}
           disabled={busy}
-          className="w-full mt-5 py-4 rounded-2xl bg-emerald-600 hover:bg-emerald-700 text-white font-bold text-sm disabled:opacity-50"
+          className="w-full mt-4 py-4 rounded-2xl bg-emerald-600 hover:bg-emerald-700 text-white font-bold text-sm disabled:opacity-50"
         >
-          {busy ? "Saving…" : "Charge & print receipt"}
+          {busy ? "Saving…" : `Charge ${formatUsd(total)} & print receipt`}
         </button>
         <p className="text-[10px] text-gray-400 text-center mt-2">
           Table {order.tableNumber} is cleared for the next customer.

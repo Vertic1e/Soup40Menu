@@ -1,7 +1,7 @@
 import { NextResponse } from "next/server";
 
 import { adminDenied } from "@/lib/admin";
-import { getOrder, setOrderStatus, type OrderStatus } from "@/lib/orders";
+import { chargeOrder, getOrder, setOrderStatus, type OrderStatus } from "@/lib/orders";
 
 export const dynamic = "force-dynamic";
 
@@ -24,7 +24,7 @@ export async function PATCH(req: Request, { params }: { params: Promise<{ id: st
   const { id } = await params;
   const body = (await req.json().catch(() => ({}))) as {
     status?: string;
-    payment?: { currency?: string; amountCents?: number };
+    payment?: { currency?: string; amountCents?: number; discountPercent?: number };
   };
 
   if (!body.status || !STATUSES.includes(body.status as OrderStatus)) {
@@ -33,15 +33,17 @@ export async function PATCH(req: Request, { params }: { params: Promise<{ id: st
 
   try {
     const currency = body.payment?.currency;
-    const payment: { currency: "USD" | "KHR"; amountCents: number } | undefined =
-      currency === "USD" || currency === "KHR"
-        ? {
-            currency: currency === "USD" ? "USD" : "KHR",
-            amountCents: Number.isFinite(body.payment?.amountCents) ? Number(body.payment?.amountCents) : 0,
-          }
-        : undefined;
+    const payCurrency: "USD" | "KHR" = currency === "KHR" ? "KHR" : "USD";
 
-    const order = await setOrderStatus(Number(id), body.status as OrderStatus, payment);
+    // Paying goes through chargeOrder so the discount is applied (and stored)
+    // in one place. Everything else is a plain status change.
+    const order =
+      body.status === "paid"
+        ? await chargeOrder(Number(id), {
+            currency: payCurrency,
+            discountPercent: Number(body.payment?.discountPercent) || 0,
+          })
+        : await setOrderStatus(Number(id), body.status as OrderStatus);
     if (!order) return NextResponse.json({ error: "Order not found" }, { status: 404 });
     return NextResponse.json({ order });
   } catch (error) {

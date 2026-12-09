@@ -95,6 +95,19 @@ export default async function ReceiptPage({ params }: { params: Promise<{ id: st
 
         <div className="border-t border-dashed border-gray-300 my-3" />
 
+        {order.discountCents > 0 && (
+          <>
+            <div className="flex justify-between text-[12px] text-gray-600">
+              <span>Subtotal</span>
+              <span>{formatUsd(order.totalCents + order.discountCents)}</span>
+            </div>
+            <div className="flex justify-between text-[12px] text-gray-600">
+              <span>Discount {order.discountPercent}%</span>
+              <span>−{formatUsd(order.discountCents)}</span>
+            </div>
+            <div className="border-t border-dashed border-gray-300 my-2" />
+          </>
+        )}
         <div className="flex justify-between text-base font-black">
           <span>TOTAL</span>
           <span>{formatUsd(order.totalCents)}</span>
