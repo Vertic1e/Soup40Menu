@@ -7,6 +7,7 @@ import AdminLoginGate from "@/components/AdminLoginGate";
 import TableManager from "@/components/TableManager";
 import { adminEnabled, isAdminSession } from "@/lib/admin";
 import { ensureTables, listTables } from "@/lib/orders";
+import { getRestaurant } from "@/lib/store";
 
 export const dynamic = "force-dynamic";
 
@@ -30,6 +31,8 @@ export default async function TablesPage() {
 
   await ensureTables();
   const [tables, baseUrl] = await Promise.all([listTables(), siteUrl()]);
+  // Sequential on purpose: one pooled connection, no concurrent queries.
+  const info = await getRestaurant();
 
   // Build the QR codes on the server and inline them as SVG: printing then never
   // depends on images still loading, and the codes stay vector-sharp on paper.
@@ -46,5 +49,5 @@ export default async function TablesPage() {
     })),
   );
 
-  return <TableManager tables={withCodes} />;
+  return <TableManager tables={withCodes} wifiPassword={info?.wifiPassword ?? null} />;
 }

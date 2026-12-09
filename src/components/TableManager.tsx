@@ -15,7 +15,13 @@ function chunk<T>(rows: T[], size: number): T[][] {
   return pages;
 }
 
-export default function TableManager({ tables }: { tables: Table[] }) {
+export default function TableManager({
+  tables,
+  wifiPassword,
+}: {
+  tables: Table[];
+  wifiPassword: string | null;
+}) {
   const router = useRouter();
   const [newNumber, setNewNumber] = useState("");
   const [busy, setBusy] = useState(false);
@@ -212,7 +218,19 @@ export default function TableManager({ tables }: { tables: Table[] }) {
                     className="qr-wrap w-full aspect-square mt-2"
                     dangerouslySetInnerHTML={{ __html: table.qrSvg }}
                   />
-                  <p className="text-[9px] text-gray-400 break-all mt-1">/t/{table.token}</p>
+                  {/* The table tent doubles as the WiFi card guests ask for. */}
+                  {wifiPassword ? (
+                    <div className="wifi-line mt-1.5">
+                      <p className="text-[8px] uppercase tracking-[0.18em] text-gray-500 font-bold">
+                        📶 WiFi password
+                      </p>
+                      <p className="text-[12px] font-black text-gray-800 font-mono break-all leading-tight">
+                        {wifiPassword}
+                      </p>
+                    </div>
+                  ) : (
+                    <p className="text-[9px] text-gray-400 break-all mt-1">/t/{table.token}</p>
+                  )}
                   <div className="flex items-center justify-center gap-3 mt-2 print:hidden">
                     <a
                       href={`/t/${table.token}`}
@@ -275,6 +293,8 @@ export default function TableManager({ tables }: { tables: Table[] }) {
           .table-card .qr-wrap { width: 52mm !important; height: 52mm !important; margin: 3mm auto 0 !important; }
           .table-card .qr-wrap svg { width: 52mm !important; height: 52mm !important; }
           .table-card p { margin-top: 2mm !important; }
+          .table-card .wifi-line p:first-child { font-size: 1.9mm !important; }
+          .table-card .wifi-line p:last-child { font-size: 4mm !important; margin-top: 0.5mm !important; }
         }
       `}</style>
     </div>

@@ -207,15 +207,6 @@ export default function KitchenDisplay() {
               >
                 {soundOn ? "🔔" : "🔕"}
               </button>
-              <button
-                onClick={async () => {
-                  await fetch("/api/kitchen/login", { method: "DELETE" });
-                  window.location.reload();
-                }}
-                className="px-3 py-2 rounded-xl bg-white/10 text-xs font-bold text-neutral-300"
-              >
-                Log out
-              </button>
             </div>
           </div>
           {error && <p className="text-[11px] text-red-400 mt-2">{error}</p>}
