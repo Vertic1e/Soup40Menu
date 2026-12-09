@@ -227,9 +227,11 @@ once: the whole bill prints and the table is cleared for the next customer.
   table number (or its ✏️) to rename it: the link inside the QR code never
   changes, so cards already stuck on the tables keep working — just reprint the
   sheet so the printed number matches. Renaming to a number that already exists
-  is refused. **Print** produces a 3 × 3 grid per A4 sheet with dashed cut lines;
-  the QR codes are drawn as vector graphics on the server, so a code can never
-  come out blank on paper.
+  is refused. Under each QR code the card prints the **WiFi password** from
+  Admin → Menu → Info (instead of the internal `/t/…` link), so the table tent
+  answers the question guests ask most. **Print** produces a 3 × 3 grid per A4
+  sheet with dashed cut lines; the QR codes are drawn as vector graphics on the
+  server, so a code can never come out blank on paper.
 
 ### Kitchen display (`/kitchen`)
 
@@ -253,7 +255,6 @@ much smaller toolbox.
   accepts `ADMIN_PASSWORD`, but the cookie it hands out is still kitchen-scoped,
   so a cook who has the kitchen screen open cannot reach the manager panel with
   it. A manager session can open `/kitchen` too, without logging in again.
-- **Log out** on the kitchen screen clears only the kitchen cookie.
 
 ### Receipts
 
