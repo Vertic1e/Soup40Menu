@@ -332,6 +332,9 @@ export default function AdminOrders({ rate }: { rate: number }) {
             <a href="/admin/tables" className="flex-1 py-2 rounded-xl bg-white text-xs font-bold text-gray-700 text-center shadow-sm">
               Tables
             </a>
+            <a href="/kitchen" className="flex-1 py-2 rounded-xl bg-gray-900 text-xs font-bold text-white text-center shadow-sm">
+              Kitchen
+            </a>
           </div>
 
           <div className="flex gap-1 mt-2">

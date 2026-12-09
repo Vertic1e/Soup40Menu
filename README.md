@@ -220,6 +220,7 @@ once: the whole bill prints and the table is cleared for the next customer.
 - **Modify** — change quantities, remove lines (with confirmation).
 - **Served** — marks the food as delivered without closing the bill.
 - **Cancel** — clears the table without payment (with confirmation).
+- **Kitchen** — opens the cook's screen (`/kitchen`) from the board.
 - **Sold out** — a switch list of every dish; turning one off hides it from
   ordering instantly, in both the menu and the ordering page.
 - **Tables** — QR codes, add/rename/delete tables, printable table cards. Tap a
@@ -229,6 +230,30 @@ once: the whole bill prints and the table is cleared for the next customer.
   is refused. **Print** produces a 3 × 3 grid per A4 sheet with dashed cut lines;
   the QR codes are drawn as vector graphics on the server, so a code can never
   come out blank on paper.
+
+### Kitchen display (`/kitchen`)
+
+A second screen for the cooks — the same live data as the staff board, but a
+much smaller toolbox.
+
+- **What it shows**: every open bill, oldest first, with the table number, how
+  long it has been waiting, each dish with its quantity and kitchen note. New
+  orders appear within about five seconds and ring a chime (tap anywhere once if
+  the browser blocks sound).
+- **Serving**: tap a dish to mark it **Served** (tap again to undo), or use
+  **Serve all** for the whole bill. Fully served bills turn green and drop to the
+  bottom of the queue. The staff board updates at the same moment — same
+  `served` flags — so the manager sees `2/5 served` and the bill's status without
+  anyone telling them.
+- **What it cannot do**: there are no buttons to add, edit or remove a dish, no
+  Charge, no menu or table settings. This is enforced twice: the screen has no
+  such controls, and the kitchen API only accepts a served flag — a kitchen
+  session is refused by every manager endpoint (401).
+- **Its own PIN**: `KITCHEN_PASSWORD`. If you do not set it, the kitchen screen
+  accepts `ADMIN_PASSWORD`, but the cookie it hands out is still kitchen-scoped,
+  so a cook who has the kitchen screen open cannot reach the manager panel with
+  it. A manager session can open `/kitchen` too, without logging in again.
+- **Log out** on the kitchen screen clears only the kitchen cookie.
 
 ### Receipts
 
@@ -246,6 +271,7 @@ charging, and **Charge** is one tap — no cash entry, no change lines.
 | `/admin/menu` | staff (PIN) | restaurant info, categories, items |
 | `/admin/analytics` | staff (PIN) | day-by-day and month-by-month sales |
 | `/admin/tables` | staff (PIN) | table QR codes, rename tables, print sheet |
+| `/kitchen` | cooks (kitchen PIN) | incoming dishes, mark served — nothing else |
 
 **Log out** sits in the top-right of every admin page; it clears the session cookie
 and returns to the PIN screen, so handing the phone to a waiter does not expose
@@ -361,6 +387,7 @@ and the next order at that table opens a fresh bill.
 | A dish disappears from the customer page | It is switched off in **Sold out** or its category was deleted. |
 | Guests from two phones share a bill | Correct — one bill per table until it is charged. |
 | No sound on a new order | Tap 🔔 once (browsers block audio until the page is touched); check the phone is not on silent. |
+| `/kitchen` keeps asking for the PIN | Set `KITCHEN_PASSWORD` (or use `ADMIN_PASSWORD`) in Vercel and redeploy; the PIN is case-sensitive. |
 
 ## Local development
 
@@ -375,6 +402,7 @@ Optional `.env` for database mode:
 DATABASE_URL=postgresql://postgres:postgres@127.0.0.1:5432/app_db
 ADMIN_ENABLED=true
 ADMIN_PASSWORD=4821
+KITCHEN_PASSWORD=9999      # optional: separate PIN for /kitchen (defaults to ADMIN_PASSWORD)
 NEXT_PUBLIC_SITE_URL=https://your-site.vercel.app   # only for /qr links
 ```
 
