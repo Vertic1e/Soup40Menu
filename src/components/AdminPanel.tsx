@@ -47,10 +47,10 @@ export default function AdminPanel({
   });
 
   // Category form
-  const [catForm, setCatForm] = useState<{ name: string; icon: string; optionId: number | null }>({
+  const [catForm, setCatForm] = useState<{ name: string; icon: string; optionIds: number[] }>({
     name: "",
     icon: "🍽️",
-    optionId: null,
+    optionIds: [],
   });
   const [optionForm, setOptionForm] = useState<{ name: string; icon: string; imageUrl: string }>({
     name: "",
@@ -110,7 +110,7 @@ export default function AdminPanel({
           body: JSON.stringify({
             name: catForm.name,
             icon: catForm.icon,
-            optionId: catForm.optionId,
+            optionIds: catForm.optionIds,
             sortOrder: editingCat.sortOrder,
           }),
         });
@@ -122,12 +122,12 @@ export default function AdminPanel({
           body: JSON.stringify({
             name: catForm.name,
             icon: catForm.icon,
-            optionId: catForm.optionId,
+            optionIds: catForm.optionIds,
             sortOrder: categories.length,
           }),
         });
       }
-      setCatForm({ name: "", icon: "🍽️", optionId: null });
+      setCatForm({ name: "", icon: "🍽️", optionIds: [] });
       await onRefresh();
     } finally {
       setSaving(false);
@@ -229,7 +229,7 @@ export default function AdminPanel({
 
   function startEditCat(cat: Category) {
     setEditingCat(cat);
-    setCatForm({ name: cat.name, icon: cat.icon, optionId: cat.optionId ?? null });
+    setCatForm({ name: cat.name, icon: cat.icon, optionIds: cat.optionIds ?? [] });
   }
 
   // ---- Menu Items ----
@@ -653,7 +653,7 @@ export default function AdminPanel({
                   </p>
                   <div className="space-y-2">
                     {options.map((option, index) => {
-                      const attached = categories.filter((cat) => cat.optionId === option.id);
+                      const attached = categories.filter((cat) => cat.optionIds.includes(option.id));
                       return (
                         <div
                           key={option.id}
@@ -762,23 +762,38 @@ export default function AdminPanel({
                 {options.length > 0 && (
                   <div>
                     <label className={labelClass}>Shown after choosing</label>
-                    <select
-                      className={inputClass}
-                      value={catForm.optionId ?? ""}
-                      onChange={(e) =>
-                        setCatForm({
-                          ...catForm,
-                          optionId: e.target.value === "" ? null : Number(e.target.value),
-                        })
-                      }
-                    >
-                      <option value="">All options</option>
-                      {options.map((option) => (
-                        <option key={option.id} value={option.id}>
-                          {option.icon} {option.name}
-                        </option>
-                      ))}
-                    </select>
+                    <div className="flex flex-wrap gap-2">
+                      {options.map((option) => {
+                        const on = catForm.optionIds.includes(option.id);
+                        return (
+                          <button
+                            key={option.id}
+                            type="button"
+                            onClick={() =>
+                              setCatForm({
+                                ...catForm,
+                                optionIds: on
+                                  ? catForm.optionIds.filter((id) => id !== option.id)
+                                  : [...catForm.optionIds, option.id],
+                              })
+                            }
+                            className="px-3 py-1.5 rounded-xl text-xs font-bold border transition-all"
+                            style={
+                              on
+                                ? { background: "#fef3c7", borderColor: "#f59e0b", color: "#92400e" }
+                                : { background: "#fff", borderColor: "#e5e7eb", color: "#4b5563" }
+                            }
+                          >
+                            {option.icon} {option.name}
+                          </button>
+                        );
+                      })}
+                    </div>
+                    <p className="text-[11px] text-gray-400 mt-1.5">
+                      {catForm.optionIds.length === 0
+                        ? "No option picked — this section shows under every option."
+                        : "Tap more than one to show this section under several options."}
+                    </p>
                   </div>
                 )}
                 <div className="flex gap-2">
@@ -786,7 +801,7 @@ export default function AdminPanel({
                     {saving ? "Saving…" : editingCat ? "Update" : "Add Category"}
                   </button>
                   {editingCat && (
-                    <button className={btnSecondary} onClick={() => { setEditingCat(null); setCatForm({ name: "", icon: "🍽️", optionId: null }); }}>
+                    <button className={btnSecondary} onClick={() => { setEditingCat(null); setCatForm({ name: "", icon: "🍽️", optionIds: [] }); }}>
                       Cancel
                     </button>
                   )}
@@ -805,9 +820,14 @@ export default function AdminPanel({
                       {cat.name}
                       {options.length > 0 && (
                         <span className="ml-2 align-middle text-[10px] font-bold uppercase tracking-wide text-gray-400 border border-gray-200 rounded px-1">
-                          {cat.optionId
-                            ? (options.find((option) => option.id === cat.optionId)?.name ?? "option")
-                            : "all options"}
+                          {cat.optionIds.length === 0
+                            ? "all options"
+                            : cat.optionIds
+                                .map(
+                                  (id) =>
+                                    options.find((option) => option.id === id)?.name ?? "option",
+                                )
+                                .join(" · ")}
                         </span>
                       )}
                     </span>

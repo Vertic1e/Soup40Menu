@@ -114,7 +114,9 @@ export default function TableOrder({
     () =>
       options.length === 0
         ? categories
-        : categories.filter((cat) => cat.optionId === null || cat.optionId === choice),
+        : categories.filter(
+            (cat) => cat.optionIds.length === 0 || (choice !== null && cat.optionIds.includes(choice)),
+          ),
     [categories, options, choice],
   );
 
@@ -251,7 +253,7 @@ export default function TableOrder({
         <div className="max-w-2xl mx-auto grid grid-cols-2 sm:grid-cols-3 gap-3">
           {options.map((option) => {
             const sections = categories.filter(
-              (cat) => cat.optionId === null || cat.optionId === option.id,
+              (cat) => cat.optionIds.length === 0 || cat.optionIds.includes(option.id),
             ).length;
             return (
               <button
@@ -264,7 +266,7 @@ export default function TableOrder({
                     /* private mode */
                   }
                   const first = categories.find(
-                    (cat) => cat.optionId === null || cat.optionId === option.id,
+                    (cat) => cat.optionIds.length === 0 || cat.optionIds.includes(option.id),
                   );
                   setActiveCategory(first?.id ?? null);
                 }}

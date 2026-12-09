@@ -1,5 +1,6 @@
 import {
   pgTable,
+  primaryKey,
   serial,
   text,
   integer,
@@ -35,11 +36,25 @@ export const categories = pgTable("categories", {
   id: serial("id").primaryKey(),
   name: text("name").notNull(),
   icon: text("icon").notNull().default("🍽️"),
-  /** which option screen this section belongs to (null = every option) */
-  optionId: integer("option_id").references(() => menuOptions.id, { onDelete: "set null" }),
   sortOrder: integer("sort_order").notNull().default(0),
   createdAt: timestamp("created_at").defaultNow(),
 });
+
+/** A section can sit under several options; no rows = shown under all of them. */
+export const categoryOptions = pgTable(
+  "category_options",
+  {
+    categoryId: integer("category_id")
+      .notNull()
+      .references(() => categories.id, { onDelete: "cascade" }),
+    optionId: integer("option_id")
+      .notNull()
+      .references(() => menuOptions.id, { onDelete: "cascade" }),
+  },
+  (table) => [
+    primaryKey({ columns: [table.categoryId, table.optionId] }),
+  ],
+);
 
 export const menuItems = pgTable("menu_items", {
   id: serial("id").primaryKey(),

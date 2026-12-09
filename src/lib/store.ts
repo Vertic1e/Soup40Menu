@@ -4,6 +4,7 @@ import { getDb, hasDatabase } from "@/db";
 import { ensureSchemaReady } from "@/lib/schema-ready";
 import {
   categories as categoriesTable,
+  categoryOptions as categoryOptionsTable,
   menuItems as menuItemsTable,
   menuOptions as menuOptionsTable,
   restaurantInfo as restaurantTable,
@@ -52,10 +53,20 @@ export async function getCategories(): Promise<Category[]> {
   if (!hasDatabase()) return staticCategories();
   await ensureSchemaReady().catch(() => {});
   try {
-    return (await getDb()
+    const rows = (await getDb()
       .select()
       .from(categoriesTable)
-      .orderBy(asc(categoriesTable.sortOrder), asc(categoriesTable.id))) as Category[];
+      .orderBy(asc(categoriesTable.sortOrder), asc(categoriesTable.id))) as Omit<Category, "optionIds">[];
+
+    const links = await getDb().select().from(categoryOptionsTable);
+    const byCategory = new Map<number, number[]>();
+    for (const link of links) {
+      const list = byCategory.get(link.categoryId) ?? [];
+      list.push(link.optionId);
+      byCategory.set(link.categoryId, list);
+    }
+
+    return rows.map((row) => ({ ...row, optionIds: byCategory.get(row.id) ?? [] })) as Category[];
   } catch (error) {
     console.error("categories query failed, serving static menu:", error);
     return staticCategories();
