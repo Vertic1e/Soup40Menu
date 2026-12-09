@@ -153,6 +153,30 @@ meals, a bottle the kitchen keeps behind the bar, an off-menu special.
 - Hiding is just a flag: untick it and the dish is back on the customer menu in
   the same position.
 
+### Menu options — the step after scanning
+
+Some places want the guest to choose before browsing: **Dine in / Takeaway**,
+**Food / Drinks**, lunch vs. dinner. That is what options are.
+
+- **Admin → Menu → Options**: add an option (name + emoji), rename it, move it up
+  or down, delete it. The list order is the order the cards appear after the
+  scan.
+- **Admin → Menu → Categories**: each category has a **Shown after choosing**
+  dropdown. Pick one option, or leave it on **All options** so the category
+  appears whichever card the guest taps. The category list shows the choice as a
+  small badge.
+- **Customer, after scanning a table QR**: a screen with one big card per option
+  and how many sections each has. Tapping one shows only that option's
+  categories, with a **‹icon› name · change** chip next to the table number to go
+  back. The pick is remembered for the session.
+- **No options at all → no extra step.** The guest lands on the menu exactly as
+  before, which is why existing deployments are unaffected.
+- Deleting an option never deletes categories: they fall back to *All options*.
+
+Endpoints (admin cookie required for writes): `GET/POST /api/options`,
+`PUT/DELETE /api/options/<id>`, `POST /api/options/reorder`
+`{ "order": [2, 1] }`. Categories carry `optionId` (`null` = every option).
+
 The endpoint behind it is `POST /api/menu-items/bulk` (admin cookie required):
 `{ "categoryId": 4, "items": [{ "name": "Tiger", "price": "5000" }] }` →
 `{ "created": 55, "skipped": [{ "name": "Tiger", "reason": "duplicate" }] }`.

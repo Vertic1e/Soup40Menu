@@ -1,7 +1,7 @@
 "use client";
 
 import { useCallback, useEffect, useMemo, useState } from "react";
-import type { Category, MenuItem, RestaurantInfo } from "@/types/menu";
+import type { Category, MenuItem, MenuOption, RestaurantInfo } from "@/types/menu";
 import { formatKhr, formatUsd, parsePriceToCents } from "@/lib/money";
 import RestaurantFooter from "@/components/RestaurantFooter";
 
@@ -45,6 +45,8 @@ export default function TableOrder({
 
   const [restaurant] = useState<RestaurantInfo | null>(initialRestaurant);
   const [categories, setCategories] = useState<Category[]>([]);
+  const [options, setOptions] = useState<MenuOption[]>([]);
+  const [choice, setChoice] = useState<number | null>(null);
   const [items, setItems] = useState<MenuItem[]>([]);
   const [activeCategory, setActiveCategory] = useState<number | null>(null);
   const [cart, setCart] = useState<CartLine[]>([]);
@@ -58,9 +60,14 @@ export default function TableOrder({
 
   const loadMenu = useCallback(async () => {
     try {
-      const [catsRes, itemsRes] = await Promise.all([fetch("/api/categories"), fetch("/api/menu-items")]);
+      const [catsRes, itemsRes, optionsRes] = await Promise.all([
+        fetch("/api/categories"),
+        fetch("/api/menu-items"),
+        fetch("/api/options"),
+      ]);
       const cats: Category[] = await catsRes.json();
       setCategories(cats);
+      setOptions(await optionsRes.json().catch(() => []));
       const itemsData: MenuItem[] = await itemsRes.json();
       setItems(itemsData.filter((item) => !item.hidden));
       setActiveCategory((current) => current ?? cats[0]?.id ?? null);
@@ -85,6 +92,31 @@ export default function TableOrder({
     loadMenu();
     loadTicket();
   }, [loadMenu, loadTicket]);
+
+  const choiceKey = `soup40-option-${table.id}`;
+
+  useEffect(() => {
+    if (options.length === 0) {
+      setChoice(null);
+      return;
+    }
+    try {
+      const saved = Number(sessionStorage.getItem(choiceKey));
+      if (saved && options.some((option) => option.id === saved)) setChoice(saved);
+      else setChoice(null);
+    } catch {
+      /* private mode */
+    }
+  }, [options, choiceKey]);
+
+  /** Categories shown for the picked option (null = every option). */
+  const shownCategories = useMemo(
+    () =>
+      options.length === 0
+        ? categories
+        : categories.filter((cat) => cat.optionId === null || cat.optionId === choice),
+    [categories, options, choice],
+  );
 
   // Keep the shared bill fresh (staff may add or serve dishes).
   useEffect(() => {
@@ -182,13 +214,78 @@ export default function TableOrder({
     return () => clearTimeout(timer);
   }, [toast]);
 
-  const visibleItems = items.filter((item) => item.categoryId === activeCategory);
+  const activeTabId = shownCategories.some((cat) => cat.id === activeCategory)
+    ? activeCategory
+    : (shownCategories[0]?.id ?? null);
+  const visibleItems = items.filter((item) => item.categoryId === activeTabId);
   const quantityFor = (id: number) => cart.find((line) => line.menuItemId === id)?.quantity ?? 0;
 
   if (loading) {
     return (
       <div className="min-h-screen flex items-center justify-center" style={{ background: "#f5f0eb" }}>
         <div className="w-10 h-10 border-4 border-amber-400 border-t-transparent rounded-full animate-spin" />
+      </div>
+    );
+  }
+
+  // Step one after scanning: pick what you are here for.
+  if (options.length > 0 && choice === null) {
+    return (
+      <div className="min-h-[100dvh] px-5 py-10" style={{ background: "#f5f0eb" }}>
+        <header className="text-center mb-8">
+          {restaurant?.logoUrl && (
+            // eslint-disable-next-line @next/next/no-img-element
+            <img
+              src={restaurant.logoUrl}
+              alt={restaurant.name}
+              className="mx-auto mb-3 max-h-24 w-auto object-contain"
+            />
+          )}
+          <span className="inline-flex items-center gap-2 rounded-full bg-white px-4 py-1.5 text-xs font-bold tracking-wide text-amber-700 shadow-sm">
+            TABLE {table.number}
+          </span>
+          <h1 className="text-2xl font-black mt-3 text-gray-900">{restaurant?.name ?? "Menu"}</h1>
+          <p className="text-gray-500 text-sm mt-1">Choose one to see the right menu</p>
+        </header>
+
+        <div className="max-w-md mx-auto space-y-3">
+          {options.map((option) => {
+            const sections = categories.filter(
+              (cat) => cat.optionId === null || cat.optionId === option.id,
+            ).length;
+            return (
+              <button
+                key={option.id}
+                onClick={() => {
+                  setChoice(option.id);
+                  try {
+                    sessionStorage.setItem(choiceKey, String(option.id));
+                  } catch {
+                    /* private mode */
+                  }
+                  const first = categories.find(
+                    (cat) => cat.optionId === null || cat.optionId === option.id,
+                  );
+                  setActiveCategory(first?.id ?? null);
+                }}
+                className="w-full flex items-center gap-4 bg-white rounded-3xl px-5 py-5 shadow-sm active:scale-[0.99] transition"
+              >
+                <span className="text-3xl">{option.icon}</span>
+                <span className="flex-1 text-left">
+                  <span className="block text-lg font-bold text-gray-900">{option.name}</span>
+                  <span className="block text-xs text-gray-400">
+                    {sections} {sections === 1 ? "section" : "sections"}
+                  </span>
+                </span>
+                <span className="text-gray-300 text-2xl leading-none">›</span>
+              </button>
+            );
+          })}
+        </div>
+
+        <p className="text-center text-[11px] text-gray-400 mt-8">
+          You can switch to another option from the menu.
+        </p>
       </div>
     );
   }
@@ -205,9 +302,28 @@ export default function TableOrder({
             className="mx-auto mb-3 max-h-24 w-auto object-contain"
           />
         )}
-        <span className="inline-flex items-center gap-2 rounded-full bg-white px-4 py-1.5 text-xs font-bold tracking-wide text-amber-700 shadow-sm">
-          TABLE {table.number}
-        </span>
+        <div className="flex items-center justify-center gap-2 flex-wrap">
+          <span className="inline-flex items-center gap-2 rounded-full bg-white px-4 py-1.5 text-xs font-bold tracking-wide text-amber-700 shadow-sm">
+            TABLE {table.number}
+          </span>
+          {options.length > 0 && choice !== null && (
+            <button
+              onClick={() => {
+                try {
+                  sessionStorage.removeItem(choiceKey);
+                } catch {
+                  /* private mode */
+                }
+                setChoice(null);
+              }}
+              className="inline-flex items-center gap-1.5 rounded-full bg-white px-3 py-1.5 text-xs font-bold text-gray-700 shadow-sm"
+            >
+              {options.find((option) => option.id === choice)?.icon}{" "}
+              {options.find((option) => option.id === choice)?.name}
+              <span className="text-amber-700">· change</span>
+            </button>
+          )}
+        </div>
         <h1 className="text-2xl font-black mt-3 text-gray-900">
           {restaurant?.name ?? "Menu"}
         </h1>
@@ -222,16 +338,16 @@ export default function TableOrder({
       )}
 
       {/* Category tabs */}
-      {categories.length > 0 && (
+      {shownCategories.length > 0 && (
         <div className="px-5 mb-5">
           <div className="flex gap-2 overflow-x-auto pb-1">
-            {categories.map((category) => (
+            {shownCategories.map((category) => (
               <button
                 key={category.id}
                 onClick={() => setActiveCategory(category.id)}
                 className="shrink-0 flex items-center gap-2 px-4 py-2.5 rounded-xl text-sm font-semibold transition"
                 style={
-                  activeCategory === category.id
+                  activeTabId === category.id
                     ? { background: "#fff", color: "#1a1a1a", boxShadow: "0 2px 8px rgba(0,0,0,0.08)" }
                     : { background: "#ece8e1", color: "#888" }
                 }

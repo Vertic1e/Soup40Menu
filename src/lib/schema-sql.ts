@@ -21,10 +21,19 @@ create table if not exists restaurant_info (
 alter table restaurant_info add column if not exists logo_url text;
 alter table restaurant_info add column if not exists footer_note text;
 
+create table if not exists menu_options (
+  id serial primary key,
+  name text not null,
+  icon text not null default '🍽️',
+  sort_order integer not null default 0,
+  created_at timestamp default now()
+);
+
 create table if not exists categories (
   id serial primary key,
   name text not null,
   icon text not null default '🍽️',
+  option_id integer references menu_options(id) on delete set null,
   sort_order integer not null default 0,
   created_at timestamp default now()
 );
@@ -98,6 +107,17 @@ begin
 
   if exists (select 1 from information_schema.tables where table_schema = 'public' and table_name = 'menu_items') then
     alter table menu_items add column if not exists hidden boolean not null default false;
+  end if;
+
+  if exists (select 1 from information_schema.tables where table_schema = 'public' and table_name = 'categories') then
+    create table if not exists menu_options (
+      id serial primary key,
+      name text not null,
+      icon text not null default '🍽️',
+      sort_order integer not null default 0,
+      created_at timestamp default now()
+    );
+    alter table categories add column if not exists option_id integer references menu_options(id) on delete set null;
   end if;
 
   if exists (select 1 from information_schema.tables where table_schema = 'public' and table_name = 'order_items') then

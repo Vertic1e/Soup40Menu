@@ -66,6 +66,7 @@ export function staticCategories(): Category[] {
       id: category.id ?? index + 1,
       name: category.name,
       icon: category.icon ?? "🍽️",
+      optionId: null,
       sortOrder: category.sortOrder ?? index,
       createdAt: null,
     }))

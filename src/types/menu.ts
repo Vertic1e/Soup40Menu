@@ -11,10 +11,24 @@ export interface RestaurantInfo {
   updatedAt: string | null;
 }
 
+/**
+ * A menu "option": the card a customer picks right after scanning the QR code
+ * ("Dine in", "Takeaway", "Drinks only"…). Categories are attached to one.
+ */
+export interface MenuOption {
+  id: number;
+  name: string;
+  icon: string;
+  sortOrder: number;
+  createdAt?: string | null;
+}
+
 export interface Category {
   id: number;
   name: string;
   icon: string;
+  /** null = shown under every option */
+  optionId: number | null;
   sortOrder: number;
   createdAt: string | null;
 }

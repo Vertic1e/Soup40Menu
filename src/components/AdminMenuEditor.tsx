@@ -1,7 +1,7 @@
 "use client";
 
 import { useCallback, useEffect, useState } from "react";
-import type { Category, MenuItem, RestaurantInfo } from "@/types/menu";
+import type { Category, MenuItem, MenuOption, RestaurantInfo } from "@/types/menu";
 
 import AdminPanel from "@/components/AdminPanel";
 import SetupDialog from "@/components/SetupDialog";
@@ -11,18 +11,21 @@ export default function AdminMenuEditor() {
   const [info, setInfo] = useState<RestaurantInfo | null>(null);
   const [categories, setCategories] = useState<Category[]>([]);
   const [menuItems, setMenuItems] = useState<MenuItem[]>([]);
+  const [options, setOptions] = useState<MenuOption[]>([]);
   const [setupRequired, setSetupRequired] = useState(false);
   const [ready, setReady] = useState(false);
 
   const load = useCallback(async () => {
-    const [infoRes, catsRes, itemsRes] = await Promise.all([
+    const [infoRes, catsRes, itemsRes, optionsRes] = await Promise.all([
       fetch("/api/restaurant", { cache: "no-store" }),
       fetch("/api/categories", { cache: "no-store" }),
       fetch("/api/menu-items", { cache: "no-store" }),
+      fetch("/api/options", { cache: "no-store" }),
     ]);
     setInfo(await infoRes.json().catch(() => null));
     setCategories(await catsRes.json().catch(() => []));
     setMenuItems(await itemsRes.json().catch(() => []));
+    setOptions(await optionsRes.json().catch(() => []));
     setReady(true);
   }, []);
 
@@ -66,6 +69,7 @@ export default function AdminMenuEditor() {
       info={info}
       categories={categories}
       menuItems={menuItems}
+      options={options}
       onClose={() => window.location.assign("/admin")}
       onRefresh={load}
     />

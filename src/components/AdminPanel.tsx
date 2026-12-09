@@ -1,7 +1,7 @@
 "use client";
 
 import { useState, useEffect } from "react";
-import type { RestaurantInfo, Category, MenuItem } from "@/types/menu";
+import type { RestaurantInfo, Category, MenuItem, MenuOption } from "@/types/menu";
 import LogoutButton from "@/components/LogoutButton";
 import BulkItemImport from "@/components/BulkItemImport";
 import SortableItems from "@/components/SortableItems";
@@ -10,17 +10,26 @@ interface Props {
   info: RestaurantInfo | null;
   categories: Category[];
   menuItems: MenuItem[];
+  options?: MenuOption[];
   onClose: () => void;
   onRefresh: () => Promise<void>;
   /** "page" renders the editor inline instead of as a bottom sheet. */
   variant?: "modal" | "page";
 }
 
-type Tab = "restaurant" | "categories" | "items";
+type Tab = "restaurant" | "options" | "categories" | "items";
 
 const ICON_OPTIONS = ["🍽️", "🥤", "🍜", "🍖", "🦐", "🐟", "🍱", "🥗", "🍢", "🍡", "☕", "🍺", "🥂", "🍹", "🧃"];
 
-export default function AdminPanel({ info, categories, menuItems, onClose, onRefresh, variant = "modal" }: Props) {
+export default function AdminPanel({
+  info,
+  categories,
+  menuItems,
+  options = [],
+  onClose,
+  onRefresh,
+  variant = "modal",
+}: Props) {
   const [tab, setTab] = useState<Tab>("restaurant");
   const [saving, setSaving] = useState(false);
   const [deleting, setDeleting] = useState<number | null>(null);
@@ -38,7 +47,13 @@ export default function AdminPanel({ info, categories, menuItems, onClose, onRef
   });
 
   // Category form
-  const [catForm, setCatForm] = useState({ name: "", icon: "🍽️" });
+  const [catForm, setCatForm] = useState<{ name: string; icon: string; optionId: number | null }>({
+    name: "",
+    icon: "🍽️",
+    optionId: null,
+  });
+  const [optionForm, setOptionForm] = useState({ name: "", icon: "🍽️" });
+  const [editingOption, setEditingOption] = useState<MenuOption | null>(null);
   const [editingCat, setEditingCat] = useState<Category | null>(null);
 
   // Menu item form
@@ -56,10 +71,14 @@ export default function AdminPanel({ info, categories, menuItems, onClose, onRef
   });
   const [editingItem, setEditingItem] = useState<MenuItem | null>(null);
 
+  // Only the bottom-sheet needs the page frozen behind it; the full-page editor
+  // must keep scrolling or the last category can't be reached on a phone.
+  const isPage = variant === "page";
   useEffect(() => {
+    if (isPage) return;
     document.body.style.overflow = "hidden";
     return () => { document.body.style.overflow = ""; };
-  }, []);
+  }, [isPage]);
 
   // ---- Restaurant Info ----
   async function saveRestaurantInfo() {
@@ -84,17 +103,27 @@ export default function AdminPanel({ info, categories, menuItems, onClose, onRef
         await fetch(`/api/categories/${editingCat.id}`, {
           method: "PUT",
           headers: { "Content-Type": "application/json" },
-          body: JSON.stringify({ name: catForm.name, icon: catForm.icon, sortOrder: editingCat.sortOrder }),
+          body: JSON.stringify({
+            name: catForm.name,
+            icon: catForm.icon,
+            optionId: catForm.optionId,
+            sortOrder: editingCat.sortOrder,
+          }),
         });
         setEditingCat(null);
       } else {
         await fetch("/api/categories", {
           method: "POST",
           headers: { "Content-Type": "application/json" },
-          body: JSON.stringify({ name: catForm.name, icon: catForm.icon, sortOrder: categories.length }),
+          body: JSON.stringify({
+            name: catForm.name,
+            icon: catForm.icon,
+            optionId: catForm.optionId,
+            sortOrder: categories.length,
+          }),
         });
       }
-      setCatForm({ name: "", icon: "🍽️" });
+      setCatForm({ name: "", icon: "🍽️", optionId: null });
       await onRefresh();
     } finally {
       setSaving(false);
@@ -131,9 +160,67 @@ export default function AdminPanel({ info, categories, menuItems, onClose, onRef
     }
   }
 
+  // ---- Options (the cards a guest picks after scanning) ----
+  async function saveOption() {
+    setSaving(true);
+    try {
+      if (editingOption) {
+        await fetch(`/api/options/${editingOption.id}`, {
+          method: "PUT",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({
+            name: optionForm.name,
+            icon: optionForm.icon,
+            sortOrder: editingOption.sortOrder,
+          }),
+        });
+        setEditingOption(null);
+      } else {
+        await fetch("/api/options", {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({ name: optionForm.name, icon: optionForm.icon }),
+        });
+      }
+      setOptionForm({ name: "", icon: "🍽️" });
+      await onRefresh();
+    } finally {
+      setSaving(false);
+    }
+  }
+
+  async function deleteOption(option: MenuOption) {
+    if (!confirm(`Delete "${option.name}"? Its categories stay, but every customer will see them.`)) return;
+    setDeleting(option.id);
+    try {
+      await fetch(`/api/options/${option.id}`, { method: "DELETE" });
+      await onRefresh();
+    } finally {
+      setDeleting(null);
+    }
+  }
+
+  async function moveOption(index: number, direction: -1 | 1) {
+    const target = index + direction;
+    if (target < 0 || target >= options.length) return;
+    const order = options.map((option) => option.id);
+    [order[index], order[target]] = [order[target], order[index]];
+    setMoving(true);
+    try {
+      await fetch("/api/options/reorder", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ order }),
+      });
+      await onRefresh();
+    } finally {
+      setMoving(false);
+    }
+  }
+
   function startEditCat(cat: Category) {
     setEditingCat(cat);
-    setCatForm({ name: cat.name, icon: cat.icon });
+    setCatForm({ name: cat.name, icon: cat.icon, optionId: cat.optionId ?? null });
   }
 
   // ---- Menu Items ----
@@ -286,13 +373,11 @@ export default function AdminPanel({ info, categories, menuItems, onClose, onRef
   const btnPrimary = "px-5 py-2.5 rounded-xl bg-amber-500 hover:bg-amber-600 text-white font-semibold text-sm transition-all disabled:opacity-50";
   const btnSecondary = "px-4 py-2 rounded-xl border border-gray-200 text-gray-600 hover:bg-gray-50 text-sm transition-all";
 
-  const isPage = variant === "page";
-
   return (
     <div
       className={
         isPage
-          ? "min-h-screen flex justify-center px-3 py-4"
+          ? "min-h-[100dvh] flex justify-center items-start px-3 py-4"
           : "fixed inset-0 z-50 flex items-end sm:items-center justify-center"
       }
       style={isPage ? { background: "#f5f0eb" } : { background: "rgba(0,0,0,0.5)" }}
@@ -303,7 +388,7 @@ export default function AdminPanel({ info, categories, menuItems, onClose, onRef
             ? "w-full max-w-xl bg-white rounded-3xl shadow-sm flex flex-col"
             : "w-full sm:max-w-xl bg-white rounded-t-3xl sm:rounded-3xl shadow-2xl flex flex-col"
         }
-        style={{ maxHeight: isPage ? "calc(100vh - 2rem)" : "90vh" }}
+        style={isPage ? undefined : { maxHeight: "90vh" }}
         onClick={(e) => e.stopPropagation()}
       >
         {/* Header */}
@@ -321,14 +406,20 @@ export default function AdminPanel({ info, categories, menuItems, onClose, onRef
 
         {/* Tabs */}
         <div className="flex border-b border-gray-100">
-          {(["restaurant", "categories", "items"] as Tab[]).map((t) => (
+          {(["restaurant", "options", "categories", "items"] as Tab[]).map((t) => (
             <button
               key={t}
               onClick={() => setTab(t)}
               className="flex-1 py-3 text-sm font-semibold capitalize transition-all"
               style={tab === t ? { color: "#b45309", borderBottom: "2px solid #b45309" } : { color: "#9ca3af" }}
             >
-              {t === "restaurant" ? "Info" : t === "categories" ? "Categories" : "Items"}
+              {t === "restaurant"
+                ? "Info"
+                : t === "options"
+                  ? "Options"
+                  : t === "categories"
+                    ? "Categories"
+                    : "Items"}
             </button>
           ))}
         </div>
@@ -410,6 +501,152 @@ export default function AdminPanel({ info, categories, menuItems, onClose, onRef
             </div>
           )}
 
+          {/* ---- Options Tab ---- */}
+          {tab === "options" && (
+            <div className="space-y-5">
+              <p className="text-xs text-gray-500 leading-relaxed">
+                What the guest picks right after scanning the QR code — for example{" "}
+                <b>Dine in</b> and <b>Takeaway</b>, or <b>Food</b> and <b>Drinks</b>. Each option
+                shows the categories you attach to it in the Categories tab. With no options the
+                customer goes straight to the menu, as before.
+              </p>
+
+              <div className="bg-gray-50 rounded-2xl p-4 space-y-3">
+                <h3 className="text-sm font-bold text-gray-700">
+                  {editingOption ? "Edit Option" : "Add Option"}
+                </h3>
+                <div>
+                  <label className={labelClass}>Name</label>
+                  <input
+                    className={inputClass}
+                    value={optionForm.name}
+                    onChange={(e) => setOptionForm({ ...optionForm, name: e.target.value })}
+                    placeholder="e.g. Dine in, Takeaway, Drinks"
+                  />
+                </div>
+                <div>
+                  <label className={labelClass}>Icon</label>
+                  <div className="flex flex-wrap gap-2">
+                    {ICON_OPTIONS.map((icon) => (
+                      <button
+                        key={icon}
+                        onClick={() => setOptionForm({ ...optionForm, icon })}
+                        className="w-9 h-9 rounded-xl text-xl flex items-center justify-center transition-all"
+                        style={
+                          optionForm.icon === icon
+                            ? { background: "#fef3c7", border: "2px solid #f59e0b" }
+                            : { background: "#f3f4f6" }
+                        }
+                      >
+                        {icon}
+                      </button>
+                    ))}
+                  </div>
+                  <p className="text-[11px] text-gray-400 mt-1.5">
+                    Another emoji is fine too — type it on the phone keyboard and it is used as is.
+                  </p>
+                </div>
+                <div className="flex gap-2">
+                  <button
+                    className={btnPrimary}
+                    disabled={saving || !optionForm.name.trim()}
+                    onClick={saveOption}
+                  >
+                    {saving ? "Saving…" : editingOption ? "Update" : "Add Option"}
+                  </button>
+                  {editingOption && (
+                    <button
+                      className={btnSecondary}
+                      onClick={() => {
+                        setEditingOption(null);
+                        setOptionForm({ name: "", icon: "🍽️" });
+                      }}
+                    >
+                      Cancel
+                    </button>
+                  )}
+                </div>
+              </div>
+
+              {options.length === 0 ? (
+                <p className="text-sm text-gray-400 text-center py-6">
+                  No options yet — customers see the whole menu.
+                </p>
+              ) : (
+                <>
+                  <p className="text-xs text-gray-500">
+                    This is the order the cards appear after the scan. Use the arrows to move one.
+                  </p>
+                  <div className="space-y-2">
+                    {options.map((option, index) => {
+                      const attached = categories.filter((cat) => cat.optionId === option.id);
+                      return (
+                        <div
+                          key={option.id}
+                          className="flex items-center gap-3 bg-white border border-gray-100 rounded-2xl px-4 py-3"
+                        >
+                          <span className="text-2xl">{option.icon}</span>
+                          <div className="flex-1 min-w-0">
+                            <p className="font-semibold text-gray-800 truncate">{option.name}</p>
+                            <p className="text-[11px] text-gray-400 truncate">
+                              {attached.length === 0
+                                ? "no categories yet"
+                                : attached.map((cat) => cat.name).join(" · ")}
+                            </p>
+                          </div>
+                          <div className="flex flex-col">
+                            <button
+                              onClick={() => moveOption(index, -1)}
+                              disabled={index === 0 || moving}
+                              aria-label={`Move ${option.name} up`}
+                              className="p-1 rounded-lg text-gray-400 hover:bg-gray-100 transition-all disabled:opacity-25"
+                            >
+                              <svg className="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                                <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2.5} d="M5 15l7-7 7 7" />
+                              </svg>
+                            </button>
+                            <button
+                              onClick={() => moveOption(index, 1)}
+                              disabled={index === options.length - 1 || moving}
+                              aria-label={`Move ${option.name} down`}
+                              className="p-1 rounded-lg text-gray-400 hover:bg-gray-100 transition-all disabled:opacity-25"
+                            >
+                              <svg className="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                                <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2.5} d="M19 9l-7 7-7-7" />
+                              </svg>
+                            </button>
+                          </div>
+                          <button
+                            onClick={() => {
+                              setEditingOption(option);
+                              setOptionForm({ name: option.name, icon: option.icon });
+                            }}
+                            className="p-1.5 rounded-lg hover:bg-amber-50 text-amber-600 transition-all"
+                            aria-label={`Edit ${option.name}`}
+                          >
+                            <svg className="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                              <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M11 5H6a2 2 0 00-2 2v11a2 2 0 002 2h11a2 2 0 002-2v-5m-1.414-9.414a2 2 0 112.828 2.828L11.828 15H9v-2.828l8.586-8.586z" />
+                            </svg>
+                          </button>
+                          <button
+                            onClick={() => deleteOption(option)}
+                            disabled={deleting === option.id}
+                            className="p-1.5 rounded-lg hover:bg-red-50 text-red-400 transition-all disabled:opacity-50"
+                            aria-label={`Delete ${option.name}`}
+                          >
+                            <svg className="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                              <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M19 7l-.867 12.142A2 2 0 0116.138 21H7.862a2 2 0 01-1.995-1.858L5 7m5 4v6m4-6v6m1-10V4a1 1 0 00-1-1h-4a1 1 0 00-1 1v3M4 7h16" />
+                            </svg>
+                          </button>
+                        </div>
+                      );
+                    })}
+                  </div>
+                </>
+              )}
+            </div>
+          )}
+
           {/* ---- Categories Tab ---- */}
           {tab === "categories" && (
             <div className="space-y-5">
@@ -435,12 +672,34 @@ export default function AdminPanel({ info, categories, menuItems, onClose, onRef
                     ))}
                   </div>
                 </div>
+                {options.length > 0 && (
+                  <div>
+                    <label className={labelClass}>Shown after choosing</label>
+                    <select
+                      className={inputClass}
+                      value={catForm.optionId ?? ""}
+                      onChange={(e) =>
+                        setCatForm({
+                          ...catForm,
+                          optionId: e.target.value === "" ? null : Number(e.target.value),
+                        })
+                      }
+                    >
+                      <option value="">All options</option>
+                      {options.map((option) => (
+                        <option key={option.id} value={option.id}>
+                          {option.icon} {option.name}
+                        </option>
+                      ))}
+                    </select>
+                  </div>
+                )}
                 <div className="flex gap-2">
                   <button className={btnPrimary} disabled={saving || !catForm.name.trim()} onClick={saveCategory}>
                     {saving ? "Saving…" : editingCat ? "Update" : "Add Category"}
                   </button>
                   {editingCat && (
-                    <button className={btnSecondary} onClick={() => { setEditingCat(null); setCatForm({ name: "", icon: "🍽️" }); }}>
+                    <button className={btnSecondary} onClick={() => { setEditingCat(null); setCatForm({ name: "", icon: "🍽️", optionId: null }); }}>
                       Cancel
                     </button>
                   )}
@@ -455,7 +714,16 @@ export default function AdminPanel({ info, categories, menuItems, onClose, onRef
                 {categories.map((cat, index) => (
                   <div key={cat.id} className="flex items-center gap-3 bg-white border border-gray-100 rounded-2xl px-4 py-3">
                     <span className="text-2xl">{cat.icon}</span>
-                    <span className="flex-1 font-semibold text-gray-800">{cat.name}</span>
+                    <span className="flex-1 font-semibold text-gray-800">
+                      {cat.name}
+                      {options.length > 0 && (
+                        <span className="ml-2 align-middle text-[10px] font-bold uppercase tracking-wide text-gray-400 border border-gray-200 rounded px-1">
+                          {cat.optionId
+                            ? (options.find((option) => option.id === cat.optionId)?.name ?? "option")
+                            : "all options"}
+                        </span>
+                      )}
+                    </span>
                     <span className="text-xs text-gray-400 hidden sm:inline">{menuItems.filter((i) => i.categoryId === cat.id).length} items</span>
                     <div className="flex flex-col">
                       <button
