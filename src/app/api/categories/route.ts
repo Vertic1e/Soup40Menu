@@ -23,6 +23,7 @@ export async function POST(req: Request) {
     const created = await db.insert(categories).values({
       name: body.name,
       icon: body.icon ?? "🍽️",
+      optionId: Number.isFinite(Number(body.optionId)) && Number(body.optionId) > 0 ? Number(body.optionId) : null,
       sortOrder: body.sortOrder ?? 0,
     }).returning();
     return NextResponse.json(created[0]);

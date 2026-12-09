@@ -22,10 +22,20 @@ export const restaurantInfo = pgTable("restaurant_info", {
   updatedAt: timestamp("updated_at").defaultNow(),
 });
 
+export const menuOptions = pgTable("menu_options", {
+  id: serial("id").primaryKey(),
+  name: text("name").notNull(),
+  icon: text("icon").notNull().default("🍽️"),
+  sortOrder: integer("sort_order").notNull().default(0),
+  createdAt: timestamp("created_at").defaultNow(),
+});
+
 export const categories = pgTable("categories", {
   id: serial("id").primaryKey(),
   name: text("name").notNull(),
   icon: text("icon").notNull().default("🍽️"),
+  /** which option screen this section belongs to (null = every option) */
+  optionId: integer("option_id").references(() => menuOptions.id, { onDelete: "set null" }),
   sortOrder: integer("sort_order").notNull().default(0),
   createdAt: timestamp("created_at").defaultNow(),
 });

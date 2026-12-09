@@ -5,6 +5,7 @@ import { ensureSchemaReady } from "@/lib/schema-ready";
 import {
   categories as categoriesTable,
   menuItems as menuItemsTable,
+  menuOptions as menuOptionsTable,
   restaurantInfo as restaurantTable,
 } from "@/db/schema";
 import {
@@ -12,7 +13,7 @@ import {
   staticMenuItems,
   staticRestaurantInfo,
 } from "@/lib/menu-data";
-import type { Category, MenuItem, RestaurantInfo } from "@/types/menu";
+import type { Category, MenuItem, MenuOption, RestaurantInfo } from "@/types/menu";
 
 /**
  * Read side of the menu. Uses Postgres when a database is configured and falls
@@ -32,6 +33,21 @@ export async function getRestaurant(): Promise<RestaurantInfo | null> {
   }
 }
 
+/** The cards a customer picks between right after scanning a table QR. */
+export async function getOptions(): Promise<MenuOption[]> {
+  if (!hasDatabase()) return [];
+  await ensureSchemaReady().catch(() => {});
+  try {
+    return (await getDb()
+      .select()
+      .from(menuOptionsTable)
+      .orderBy(asc(menuOptionsTable.sortOrder), asc(menuOptionsTable.id))) as MenuOption[];
+  } catch (error) {
+    console.error("options query failed:", error);
+    return [];
+  }
+}
+
 export async function getCategories(): Promise<Category[]> {
   if (!hasDatabase()) return staticCategories();
   await ensureSchemaReady().catch(() => {});
@@ -39,7 +55,7 @@ export async function getCategories(): Promise<Category[]> {
     return (await getDb()
       .select()
       .from(categoriesTable)
-      .orderBy(asc(categoriesTable.sortOrder))) as Category[];
+      .orderBy(asc(categoriesTable.sortOrder), asc(categoriesTable.id))) as Category[];
   } catch (error) {
     console.error("categories query failed, serving static menu:", error);
     return staticCategories();

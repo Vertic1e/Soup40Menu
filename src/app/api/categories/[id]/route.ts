@@ -14,7 +14,12 @@ export async function PUT(req: Request, { params }: { params: Promise<{ id: stri
     const body = await req.json();
     const updated = await db
       .update(categories)
-      .set({ name: body.name, icon: body.icon, sortOrder: body.sortOrder })
+      .set({
+        name: body.name,
+        icon: body.icon,
+        optionId: Number.isFinite(Number(body.optionId)) && Number(body.optionId) > 0 ? Number(body.optionId) : null,
+        sortOrder: body.sortOrder,
+      })
       .where(eq(categories.id, parseInt(id)))
       .returning();
     return NextResponse.json(updated[0]);
