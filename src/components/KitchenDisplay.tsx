@@ -3,6 +3,7 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 
 import { isAudioUnlocked, playChime, unlockAudio } from "@/lib/chime";
+import ConfirmDialog from "@/components/ConfirmDialog";
 
 type Line = {
   id: number;
@@ -53,6 +54,9 @@ export default function KitchenDisplay() {
   const [soundOn, setSoundOn] = useState(true);
   const [audioReady, setAudioReady] = useState(true);
   const [now, setNow] = useState(() => Date.now());
+  // Un-serving asks first: a miss-tap here would put a finished plate back in
+  // the queue on both this screen and the manager board.
+  const [confirm, setConfirm] = useState<{ title: string; body: string; run: () => void } | null>(null);
 
   const seenItemIds = useRef<Set<number> | null>(null);
 
@@ -259,7 +263,17 @@ export default function KitchenDisplay() {
                       return (
                         <li key={line.id}>
                           <button
-                            onClick={() => patchItem(order, line, !served)}
+                            onClick={() => {
+                              if (served) {
+                                setConfirm({
+                                  title: `Mark ${line.quantity}× ${line.name} as not served?`,
+                                  body: `It shows as waiting again on table ${order.tableNumber}.`,
+                                  run: () => patchItem(order, line, false),
+                                });
+                                return;
+                              }
+                              patchItem(order, line, true);
+                            }}
                             disabled={busy === `item-${line.id}`}
                             className={`w-full flex items-center gap-3 px-4 py-3 text-left transition ${
                               served ? "bg-emerald-900/20" : "bg-neutral-800/60 active:bg-neutral-700"
@@ -304,7 +318,17 @@ export default function KitchenDisplay() {
 
                   <footer className="px-4 py-3">
                     <button
-                      onClick={() => patchBill(order, !allServed)}
+                      onClick={() => {
+                        if (allServed) {
+                          setConfirm({
+                            title: `Reopen table ${order.tableNumber}?`,
+                            body: "Every dish on this bill goes back to waiting.",
+                            run: () => patchBill(order, false),
+                          });
+                          return;
+                        }
+                        patchBill(order, true);
+                      }}
                       disabled={busy === `bill-${order.id}`}
                       className={`w-full py-3 rounded-2xl text-xs font-black uppercase tracking-wide transition ${
                         allServed
@@ -321,6 +345,22 @@ export default function KitchenDisplay() {
           </div>
         )}
       </main>
+
+      {confirm && (
+        <ConfirmDialog
+          title={confirm.title}
+          body={confirm.body}
+          confirmLabel="Un-serve"
+          cancelLabel="Keep served"
+          tone="warn"
+          onCancel={() => setConfirm(null)}
+          onConfirm={() => {
+            const action = confirm;
+            setConfirm(null);
+            action.run();
+          }}
+        />
+      )}
 
       {!audioReady && (
         <button

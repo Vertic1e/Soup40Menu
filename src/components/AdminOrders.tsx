@@ -6,6 +6,7 @@ import { formatKhr, formatUsd, parsePriceToCents } from "@/lib/money";
 import { playChime, unlockAudio } from "@/lib/chime";
 import LogoutButton from "@/components/LogoutButton";
 import ReceiptPaper, { type ReceiptRestaurant } from "@/components/ReceiptPaper";
+import ConfirmDialog from "@/components/ConfirmDialog";
 
 type OrderItem = {
   id: number;
@@ -66,7 +67,14 @@ export default function AdminOrders({
   const [editOrder, setEditOrder] = useState<Order | null>(null);
   const [addToTable, setAddToTable] = useState<{ id: number; number: string } | null>(null);
   const [soldOutOpen, setSoldOutOpen] = useState(false);
-  const [confirmAction, setConfirmAction] = useState<{ title: string; body: string; run: () => Promise<void> } | null>(null);
+  const [confirmAction, setConfirmAction] = useState<{
+    title: string;
+    body: string;
+    run: () => Promise<void>;
+    confirmLabel?: string;
+    cancelLabel?: string;
+    tone?: "danger" | "warn";
+  } | null>(null);
   const [busy, setBusy] = useState(false);
   const [soundOn, setSoundOn] = useState(true);
   const [alert, setAlert] = useState<string | null>(null);
@@ -235,13 +243,36 @@ export default function AdminOrders({
     }
   }
 
-  /** Tap a line on the bill to flip it between pending and served. */
+  /**
+   * Tap a line on the bill to flip it between pending and served.
+   *
+   * Serving needs one tap; un-serving asks first, because a miss-tap during a
+   * busy service would otherwise send a plate the cook already finished back to
+   * the kitchen screen.
+   */
   async function toggleItemServed(order: Order, item: OrderItem) {
+    if (item.servedAt) {
+      setConfirmAction({
+        title: `Mark ${item.quantity} × ${item.name} as not served?`,
+        body: `It goes back to "waiting" on the kitchen screen for table ${order.tableNumber}.`,
+        confirmLabel: "Un-serve",
+        cancelLabel: "Keep served",
+        tone: "warn",
+        run: async () => {
+          await writeItemServed(order, item, false);
+        },
+      });
+      return;
+    }
+    await writeItemServed(order, item, true);
+  }
+
+  async function writeItemServed(order: Order, item: OrderItem, served: boolean) {
     try {
       const res = await fetch(`/api/orders/${order.id}/items/${item.id}`, {
         method: "PATCH",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ served: !item.servedAt }),
+        body: JSON.stringify({ served }),
       });
       const data = await res.json().catch(() => ({}));
       if (!res.ok) {
@@ -440,7 +471,9 @@ export default function AdminOrders({
                 );
               })}
             </ul>
-            <p className="text-[10px] text-gray-400 mt-1">Tap a dish to mark it served</p>
+            <p className="text-[10px] text-gray-400 mt-1">
+              Tap a dish to mark it served · un-serving asks first
+            </p>
             <p className="text-[11px] text-gray-400 mt-1">{formatKhr(order.totalCents, rate)}</p>
 
             {order.note && (
@@ -600,30 +633,19 @@ export default function AdminOrders({
       )}
 
       {confirmAction && (
-        <div className="fixed inset-0 z-[60] flex items-center justify-center px-5" style={{ background: "rgba(0,0,0,0.55)" }}>
-          <div className="bg-white rounded-3xl p-6 max-w-xs w-full">
-            <h3 className="font-bold text-gray-900">{confirmAction.title}</h3>
-            <p className="text-sm text-gray-500 mt-2">{confirmAction.body}</p>
-            <div className="flex gap-2 mt-5">
-              <button
-                onClick={() => setConfirmAction(null)}
-                className="flex-1 py-2.5 rounded-xl bg-gray-100 text-gray-700 text-sm font-semibold"
-              >
-                Keep
-              </button>
-              <button
-                onClick={async () => {
-                  const action = confirmAction;
-                  setConfirmAction(null);
-                  await action.run();
-                }}
-                className="flex-1 py-2.5 rounded-xl bg-red-600 text-white text-sm font-semibold"
-              >
-                Confirm
-              </button>
-            </div>
-          </div>
-        </div>
+        <ConfirmDialog
+          title={confirmAction.title}
+          body={confirmAction.body}
+          confirmLabel={confirmAction.confirmLabel}
+          cancelLabel={confirmAction.cancelLabel}
+          tone={confirmAction.tone}
+          onCancel={() => setConfirmAction(null)}
+          onConfirm={() => {
+            const action = confirmAction;
+            setConfirmAction(null);
+            void action.run();
+          }}
+        />
       )}
 
       {/* Just charged: print the receipt right here, sized for the paper roll */}

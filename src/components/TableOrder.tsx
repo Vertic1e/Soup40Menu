@@ -2,7 +2,6 @@
 
 import { useCallback, useEffect, useMemo, useState } from "react";
 import type { Category, MenuItem, MenuOption, RestaurantInfo } from "@/types/menu";
-import { formatKhr, formatUsd, parsePriceToCents } from "@/lib/money";
 import RestaurantFooter from "@/components/RestaurantFooter";
 
 type TicketItem = {
@@ -21,7 +20,7 @@ type Ticket = {
   createdAt: string | null;
 };
 
-type CartLine = { menuItemId: number; name: string; unitPriceCents: number; quantity: number };
+type CartLine = { menuItemId: number; name: string; quantity: number };
 
 const STATUS_LABEL: Record<Ticket["status"], string> = {
   open: "With the kitchen",
@@ -33,12 +32,10 @@ const STATUS_LABEL: Record<Ticket["status"], string> = {
 export default function TableOrder({
   table,
   restaurant: initialRestaurant,
-  rate,
   orderingEnabled,
 }: {
   table: { id: number; number: string; token: string };
   restaurant: RestaurantInfo | null;
-  rate: number;
   orderingEnabled: boolean;
 }) {
   const cartKey = `soup40-cart-${table.id}`;
@@ -158,10 +155,6 @@ export default function TableOrder({
     }
   }, [cart, cartKey]);
 
-  const totalCents = useMemo(
-    () => cart.reduce((sum, line) => sum + line.unitPriceCents * line.quantity, 0),
-    [cart],
-  );
   const totalQuantity = useMemo(() => cart.reduce((sum, line) => sum + line.quantity, 0), [cart]);
 
   function addToCart(item: MenuItem) {
@@ -173,10 +166,7 @@ export default function TableOrder({
           line.menuItemId === item.id ? { ...line, quantity: Math.min(99, line.quantity + 1) } : line,
         );
       }
-      return [
-        ...current,
-        { menuItemId: item.id, name: item.name, unitPriceCents: parsePriceToCents(item.price, rate), quantity: 1 },
-      ];
+      return [...current, { menuItemId: item.id, name: item.name, quantity: 1 }];
     });
   }
 
@@ -388,7 +378,6 @@ export default function TableOrder({
         <div className="grid grid-cols-2 gap-4 max-w-2xl mx-auto">
           {visibleItems.map((item) => {
             const quantity = quantityFor(item.id);
-            const cents = parsePriceToCents(item.price, rate);
             const soldOut = !item.available;
             return (
               <div
@@ -421,16 +410,8 @@ export default function TableOrder({
                   )}
                 </div>
                 <div className="p-3 flex flex-col flex-1">
-                  <p className="font-bold text-sm leading-tight text-gray-900 line-clamp-2 min-h-[2.5rem]">
+                  <p className="font-bold text-base leading-tight text-gray-900 line-clamp-2 min-h-[2.5rem]">
                     {item.name}
-                  </p>
-                  <p className="text-amber-700 font-semibold text-xs mt-1 mb-4 min-h-[1rem]">
-                    {cents > 0 && (
-                      <>
-                        {formatUsd(cents)}
-                        <span className="text-gray-400 font-normal"> · {formatKhr(cents, rate)}</span>
-                      </>
-                    )}
                   </p>
                   <button
                     onClick={() => addToCart(item)}
@@ -465,25 +446,17 @@ export default function TableOrder({
           <div className="bg-white rounded-2xl p-4 shadow-sm">
             <ul className="space-y-1">
               {ticket.items.map((item) => (
-                <li key={item.id} className="flex justify-between items-baseline gap-2 text-xs">
+                <li key={item.id} className="flex justify-between items-baseline gap-2 text-sm">
                   <span className={item.servedAt ? "text-gray-400" : "text-gray-700"}>
                     {item.quantity} × {item.name}
                     {item.note && <span className="text-gray-400"> · {item.note}</span>}
-                    {item.servedAt && <span className="ml-1.5 text-[10px] font-bold text-emerald-600">✓ served</span>}
                   </span>
-                  <span className={item.servedAt ? "text-gray-400" : "text-gray-600"}>
-                    {formatUsd(item.unitPriceCents * item.quantity)}
-                  </span>
+                  {item.servedAt && (
+                    <span className="shrink-0 text-[10px] font-bold text-emerald-600">✓ served</span>
+                  )}
                 </li>
               ))}
             </ul>
-            <p className="mt-3 pt-3 border-t border-gray-100 text-sm font-bold text-gray-900 flex justify-between">
-              <span>Total</span>
-              <span>
-                {formatUsd(ticket.totalCents)}
-                <span className="text-gray-400 font-normal text-xs"> · {formatKhr(ticket.totalCents, rate)}</span>
-              </span>
-            </p>
             <p className="text-[11px] text-gray-400 mt-1">
               Everything ordered at this table is on one bill. Ask staff to charge it when you are done.
             </p>
@@ -502,9 +475,6 @@ export default function TableOrder({
           >
             <span className="text-sm font-semibold">
               {totalQuantity} item{totalQuantity > 1 ? "s" : ""}
-            </span>
-            <span className="text-sm font-bold">
-              {formatUsd(totalCents)} · {formatKhr(totalCents, rate)}
             </span>
             <span className="text-sm font-bold text-amber-300">Review →</span>
           </button>
@@ -533,9 +503,6 @@ export default function TableOrder({
                 <div key={line.menuItemId} className="flex items-center gap-3">
                   <div className="flex-1">
                     <p className="text-sm font-semibold text-gray-900">{line.name}</p>
-                    <p className="text-xs text-gray-500">
-                      {formatUsd(line.unitPriceCents)} · {formatKhr(line.unitPriceCents, rate)}
-                    </p>
                   </div>
                   <div className="flex items-center gap-2">
                     <button
@@ -570,19 +537,12 @@ export default function TableOrder({
             </div>
 
             <div className="px-5 py-4 border-t border-gray-100">
-              <div className="flex items-center justify-between mb-3">
-                <span className="text-sm font-semibold text-gray-600">Adding to bill</span>
-                <span className="text-base font-black text-gray-900">
-                  {formatUsd(totalCents)}
-                  <span className="text-gray-400 font-normal text-xs"> · {formatKhr(totalCents, rate)}</span>
-                </span>
-              </div>
               <button
                 onClick={placeOrder}
                 disabled={submitting}
                 className="w-full py-3.5 rounded-2xl bg-amber-500 hover:bg-amber-600 text-white font-bold text-sm disabled:opacity-50"
               >
-                {submitting ? "Sending…" : `Add to bill · ${formatUsd(totalCents)}`}
+                {submitting ? "Sending…" : "Add to bill"}
               </button>
             </div>
           </div>

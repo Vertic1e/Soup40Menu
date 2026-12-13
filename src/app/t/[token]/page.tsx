@@ -4,7 +4,6 @@ import type { Metadata } from "next";
 import TableOrder from "@/components/TableOrder";
 import { hasDatabase } from "@/db";
 import { getTableByToken } from "@/lib/orders";
-import { khrPerUsd } from "@/lib/money";
 import { getRestaurant } from "@/lib/store";
 
 export const dynamic = "force-dynamic";
@@ -38,7 +37,6 @@ export default async function TablePage({ params }: { params: Promise<{ token: s
     <TableOrder
       table={{ id: table.id, number: table.number, token: table.token }}
       restaurant={restaurant}
-      rate={khrPerUsd()}
       orderingEnabled
     />
   );
