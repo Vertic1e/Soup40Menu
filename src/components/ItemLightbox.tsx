@@ -2,6 +2,7 @@
 
 import { useEffect } from "react";
 import type { MenuItem, Category } from "@/types/menu";
+import { DISH_PLACEHOLDER, PLACEHOLDER_BG } from "@/lib/brand";
 
 interface Props {
   item: MenuItem;
@@ -52,10 +53,11 @@ export default function ItemLightbox({ item, category, onClose }: Props) {
           />
         ) : (
           <div
-            className="w-full h-full rounded-3xl flex items-center justify-center text-8xl"
-            style={{ background: "#ede9e3" }}
+            className="w-full h-full rounded-3xl flex items-center justify-center p-8"
+            style={{ background: PLACEHOLDER_BG }}
           >
-            {category?.icon ?? "🍽️"}
+            {/* eslint-disable-next-line @next/next/no-img-element */}
+            <img src={DISH_PLACEHOLDER} alt="" className="w-full h-full object-contain" />
           </div>
         )}
       </div>
@@ -72,7 +74,7 @@ export default function ItemLightbox({ item, category, onClose }: Props) {
               className="px-4 py-1 rounded-full text-xs font-bold tracking-wide uppercase"
               style={{ background: "#c9a84c", color: "#fff" }}
             >
-              {category.icon} {category.name}
+              {category.name}
             </span>
           </div>
         )}

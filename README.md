@@ -71,7 +71,7 @@ creates the schema and copies the current dishes in. After that **Menu** on the
 admin board is the normal editor:
 
 - **Info** — restaurant name, subtitle, phone, Telegram, map link, WiFi password
-- **Categories** — add / rename / delete tabs, pick an emoji
+- **Categories** — add / rename / delete tabs, set which options they belong to
 - **Items** — name, price, description, availability, and photos straight from
   the phone camera (auto-compressed, max 900 px)
 
@@ -200,12 +200,12 @@ kitchen keeps aside — make the **section** hidden instead of every dish:
 Some places want the guest to choose before browsing: **Dine in / Takeaway**,
 **Food / Drinks**, lunch vs. dinner. That is what options are.
 
-- **Admin → Menu → Options**: add an option (name, optional **photo**, emoji),
-  rename it, move it up or down, delete it. The list order is the order the
-  cards appear after the scan.
+- **Admin → Menu → Options**: add an option (name, optional **photo**), rename
+  it, move it up or down, delete it. The list order is the order the cards appear
+  after the scan.
 - **Photos**: upload from the phone (downscaled to 700px and stored in the
   database as base64, like dish photos) or paste an image URL. Without one the
-  card shows the emoji on a soft background.
+  card shows the restaurant logo on a soft background — no emoji.
 - **Customer cards are a grid** — two per row on a phone, three on a tablet,
   each a square-ish photo with the option name and how many sections it holds.
 - **Admin → Menu → Categories**: each category has a **Shown after choosing**
@@ -242,8 +242,11 @@ once: the whole bill prints and the table is cleared for the next customer.
 ### Customer view (`/t/<table-token>`)
 
 - **Logo, name and subtitle** at the top (logo uploads are in the admin panel).
-- Category tabs and dish cards; a dish switched off by staff shows **Sold out**
-  and cannot be ordered.
+- Category tabs with the current section in **orange**, matching the rest of the
+  theme. No emoji anywhere: sections and options are plain names, and a dish
+  without a photo shows the **restaurant logo** on its card instead of an emoji.
+- Dish cards; a dish switched off by staff shows **Sold out** and cannot be
+  ordered.
 - Tapping dishes builds a cart; **Add to bill** appends to the table's open bill.
 - **No prices on the customer page.** Dishes, the cart and **Your bill** show
   what was ordered and whether it has been served — never an amount. Guests see
@@ -536,4 +539,5 @@ npm run db:setup -- --reset   # wipe and reload the sample menu
 Photos can be uploaded in the admin panel: the browser compresses the image to
 JPEG (max 900 px, quality 0.85) and stores it inline as a base64 data URL in
 `menu_items.image_url`, so no file storage is needed. An external image URL works
-too. Without a photo, the item shows its category emoji.
+too. Without a photo, the item shows the restaurant logo on its card (the file is
+`public/brand/dish-placeholder.png`).
