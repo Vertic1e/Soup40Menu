@@ -15,6 +15,7 @@ create table if not exists restaurant_info (
   logo_url text,
   footer_note text,
   discount_percent integer not null default 7,
+  receipt_width integer not null default 80,
   updated_at timestamp default now()
 );
 
@@ -113,6 +114,7 @@ begin
     alter table restaurant_info add column if not exists logo_url text;
     alter table restaurant_info add column if not exists footer_note text;
     alter table restaurant_info add column if not exists discount_percent integer not null default 7;
+    alter table restaurant_info add column if not exists receipt_width integer not null default 80;
   end if;
 
   if exists (select 1 from information_schema.tables where table_schema = 'public' and table_name = 'menu_items') then

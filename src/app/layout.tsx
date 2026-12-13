@@ -2,7 +2,14 @@ import type { Metadata, Viewport } from "next";
 import type { ReactNode } from "react";
 import "./globals.css";
 
-export const viewport: Viewport = { themeColor: "#f5f0eb" };
+import PwaRegister from "@/components/PwaRegister";
+
+export const viewport: Viewport = {
+  themeColor: "#f59e0b",
+  width: "device-width",
+  initialScale: 1,
+  viewportFit: "cover",
+};
 
 /**
  * Static on purpose: the root layout is also used by /_not-found, which is
@@ -13,7 +20,20 @@ export const viewport: Viewport = { themeColor: "#f5f0eb" };
 export const metadata: Metadata = {
   title: "Restaurant Menu",
   description: "Digital menu",
-  appleWebApp: { capable: true, statusBarStyle: "default" },
+  manifest: "/manifest.webmanifest",
+  applicationName: "Soup 40",
+  appleWebApp: {
+    capable: true,
+    title: "Soup 40",
+    statusBarStyle: "default",
+  },
+  icons: {
+    icon: [
+      { url: "/icons/icon-192.png", sizes: "192x192", type: "image/png" },
+      { url: "/icons/icon-512.png", sizes: "512x512", type: "image/png" },
+    ],
+    apple: "/icons/apple-touch-icon.png",
+  },
 };
 
 export default function RootLayout({ children }: { children: ReactNode }) {
@@ -29,6 +49,7 @@ export default function RootLayout({ children }: { children: ReactNode }) {
       </head>
       <body className="antialiased" style={{ background: "#f5f0eb", fontFamily: "'Inter', 'Noto Sans Khmer', sans-serif" }}>
         {children}
+        <PwaRegister />
       </body>
     </html>
   );

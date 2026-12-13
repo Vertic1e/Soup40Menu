@@ -5,6 +5,7 @@ import type { Category, MenuItem } from "@/types/menu";
 import { formatKhr, formatUsd, parsePriceToCents } from "@/lib/money";
 import { playChime, unlockAudio } from "@/lib/chime";
 import LogoutButton from "@/components/LogoutButton";
+import ReceiptPaper, { type ReceiptRestaurant } from "@/components/ReceiptPaper";
 
 type OrderItem = {
   id: number;
@@ -21,6 +22,7 @@ type Order = {
   tableNumber: string;
   status: "open" | "served" | "paid" | "cancelled";
   totalCents: number;
+  exchangeRate: number;
   createdAt: string | null;
   paidAt: string | null;
   paidCurrency: string | null;
@@ -44,7 +46,13 @@ function timeOf(iso: string | null): string {
   return new Date(iso).toLocaleTimeString("en-GB", { hour: "2-digit", minute: "2-digit" });
 }
 
-export default function AdminOrders({ rate }: { rate: number }) {
+export default function AdminOrders({
+  rate,
+  restaurant,
+}: {
+  rate: number;
+  restaurant: ReceiptRestaurant;
+}) {
   const [tab, setTab] = useState<(typeof TABS)[number]["id"]>("active");
   const [orders, setOrders] = useState<Order[]>([]);
   const [tables, setTables] = useState<Table[]>([]);
@@ -62,8 +70,18 @@ export default function AdminOrders({ rate }: { rate: number }) {
   const [busy, setBusy] = useState(false);
   const [soundOn, setSoundOn] = useState(true);
   const [alert, setAlert] = useState<string | null>(null);
+  // Bill that was just charged: its receipt is printed from this page, so the
+  // board stays where it is (no extra tab, nothing to close afterwards).
+  const [printedOrder, setPrintedOrder] = useState<Order | null>(null);
   const seenItemIdsRef = useRef<Set<number> | null>(null);
   const billIdsRef = useRef<Set<number> | null>(null);
+
+  useEffect(() => {
+    if (!printedOrder) return;
+    // let the receipt paint before the print dialog opens
+    const timer = window.setTimeout(() => window.print(), 350);
+    return () => window.clearTimeout(timer);
+  }, [printedOrder]);
 
   const load = useCallback(async () => {
     try {
@@ -274,7 +292,8 @@ export default function AdminOrders({ rate }: { rate: number }) {
   }
 
   return (
-    <div className="min-h-screen pb-16" style={{ background: "#f5f0eb" }}>
+    <>
+      <div className="print:hidden min-h-screen pb-16" style={{ background: "#f5f0eb" }}>
       <header className="sticky top-0 z-20 backdrop-blur bg-[#f5f0eb]/90 border-b border-black/5">
         <div className="max-w-3xl mx-auto px-4 pt-4 pb-2">
           <div className="flex items-start justify-between gap-2">
@@ -538,7 +557,9 @@ export default function AdminOrders({ rate }: { rate: number }) {
               payment: { currency: "USD", discountPercent },
             });
             setPayOrder(null);
-            if (updated) window.open(`/admin/receipt/${updated.id}`, "_blank", "noopener");
+            // Print here instead of opening a tab: the dialog is already sized
+            // for the paper roll (Admin → Menu → Info).
+            if (updated) setPrintedOrder(updated);
           }}
         />
       )}
@@ -604,7 +625,35 @@ export default function AdminOrders({ rate }: { rate: number }) {
           </div>
         </div>
       )}
-    </div>
+
+      {/* Just charged: print the receipt right here, sized for the paper roll */}
+      {printedOrder && (
+        <div className="fixed bottom-4 left-0 right-0 z-[75] flex justify-center px-4 print:hidden">
+          <div className="flex items-center gap-2 rounded-2xl bg-gray-900 text-white shadow-xl px-3 py-2">
+            <span className="text-xs font-bold pl-1">🧾 Table {printedOrder.tableNumber} · printed</span>
+            <button
+              onClick={() => window.print()}
+              className="px-3 py-2 rounded-xl bg-white/10 text-[11px] font-bold"
+            >
+              Print again
+            </button>
+            <button
+              onClick={() => setPrintedOrder(null)}
+              className="px-3 py-2 rounded-xl bg-amber-500 text-black text-[11px] font-bold"
+            >
+              Done
+            </button>
+          </div>
+        </div>
+      )}
+      </div>
+
+      {printedOrder && (
+        <div className="hidden print:block">
+          <ReceiptPaper order={printedOrder} restaurant={restaurant} rate={rate} />
+        </div>
+      )}
+    </>
   );
 }
 

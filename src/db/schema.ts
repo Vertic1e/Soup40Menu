@@ -22,6 +22,8 @@ export const restaurantInfo = pgTable("restaurant_info", {
   footerNote: text("footer_note"),
   /** pre-filled discount offered on the charge screen, in percent (0–100) */
   discountPercent: integer("discount_percent").notNull().default(7),
+  /** receipt paper width in millimetres: 58 (small roll) or 80 (standard) */
+  receiptWidth: integer("receipt_width").notNull().default(80),
   updatedAt: timestamp("updated_at").defaultNow(),
 });
 

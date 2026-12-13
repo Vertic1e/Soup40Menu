@@ -44,6 +44,7 @@ export default function AdminPanel({
     wifiPassword: info?.wifiPassword ?? "",
     logoUrl: info?.logoUrl ?? "",
     footerNote: info?.footerNote ?? "",
+    receiptWidth: String(info?.receiptWidth ?? 80),
   });
 
   // Category form
@@ -512,6 +513,21 @@ export default function AdminPanel({
                 <label className={labelClass}>Location URL (Google Maps)</label>
                 <input className={inputClass} value={resForm.locationUrl} onChange={(e) => setResForm({ ...resForm, locationUrl: e.target.value })} placeholder="https://maps.google.com/..." />
               </div>
+              <div>
+                <label className={labelClass}>Receipt paper</label>
+                <select
+                  className={inputClass}
+                  value={resForm.receiptWidth}
+                  onChange={(e) => setResForm({ ...resForm, receiptWidth: e.target.value })}
+                >
+                  <option value="80">80 mm — standard thermal roll</option>
+                  <option value="58">58 mm — small thermal roll</option>
+                </select>
+                <p className="text-[11px] text-gray-400 mt-1">
+                  Sets the page size the receipt prints at, on the board and on /admin/receipt.
+                </p>
+              </div>
+
               <div>
                 <label className={labelClass}>WiFi Password</label>
                 <input className={inputClass} value={resForm.wifiPassword} onChange={(e) => setResForm({ ...resForm, wifiPassword: e.target.value })} placeholder="wifi password" />
