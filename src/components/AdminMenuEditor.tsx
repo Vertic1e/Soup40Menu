@@ -42,6 +42,10 @@ export default function AdminMenuEditor() {
   useEffect(() => {
     load();
     loadStatus();
+    // Sessions last an hour: keep an eye on it so the editor drops back to the
+    // PIN screen instead of failing every save once the cookie has expired.
+    const timer = window.setInterval(loadStatus, 90_000);
+    return () => window.clearInterval(timer);
   }, [load, loadStatus]);
 
   if (!ready) {

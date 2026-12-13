@@ -87,8 +87,10 @@ Changes save to Postgres and appear on every phone instantly.
   Then every `/admin` page shows “Admin is turned off” and every write endpoint
   returns `403`.
 
-Sessions last 180 days per device; use **Log out** in the top-right of any admin
-page, or hit `DELETE /api/admin/login`.
+A PIN entry lasts **one hour** per device: after that every admin page and the
+kitchen screen ask for the PIN again, so a phone left on a table or a cook's
+tablet is not a permanent way into the panel. **Log out** in the top-right of any
+admin page (or `DELETE /api/admin/login`) ends it sooner.
 
 ### Adding a whole menu at once
 
@@ -166,6 +168,25 @@ meals, a bottle the kitchen keeps behind the bar, an off-menu special.
   press **Charge**.
 - Hiding is just a flag: untick it and the dish is back on the customer menu in
   the same position.
+
+### Staff-only sections (hidden categories)
+
+For a whole group of staff dishes — staff meals, a stock list, a bottle the
+kitchen keeps aside — make the **section** hidden instead of every dish:
+
+- **Admin → Menu → Categories**: tick **“🙈 Staff only — hide this section”** when
+  adding or editing a category. The list marks it `staff only`.
+- Customers never receive that category **or any dish inside it**:
+  `/api/categories` and `/api/menu-items` drop hidden sections unless the request
+  carries the admin cookie, so the menu page, the ordering page and the option
+  chooser never show a trace of it.
+- Staff still get everything: on the board, **Add dish** keeps the section's
+  dishes in the **🙈 Staff only** chip (the section's own chip is not shown,
+  because nobody can sell it to a guest), and **Modify → Add a dish** tags them
+  `· staff only`.
+- Untick the box and the section — with all its dishes — is back on the customer
+  menu in its old position. Dishes can also be hidden one by one (previous
+  section); both flags work together.
 
 ### Menu options — the step after scanning
 
@@ -311,7 +332,7 @@ iPhone: Share → *Add to Home Screen*). What you get:
   own window — **no address bar, no browser buttons**, i.e. full screen;
 - it opens straight on the **bills board** (`/admin`), with long-press shortcuts
   for **Kitchen**, **Menu** and **Tables & QR**;
-- the session survives, so the app does not ask for the PIN every time;
+- the PIN is remembered for an hour inside the app, then asked again;
 - one app for the whole floor: the same install can open the kitchen screen or a
   table's QR link, because the app scope covers the whole site.
 
@@ -447,6 +468,7 @@ and the next order at that table opens a fresh bill.
 | Guests from two phones share a bill | Correct — one bill per table until it is charged. |
 | No sound on a new order | Tap 🔔 once (browsers block audio until the page is touched); check the phone is not on silent. |
 | `/kitchen` keeps asking for the PIN | Set `KITCHEN_PASSWORD` (or use `ADMIN_PASSWORD`) in Vercel and redeploy; the PIN is case-sensitive. |
+| Panel asks for the PIN again after an hour | On purpose — sessions last 60 minutes. Enter the PIN; everything you saved is untouched. |
 
 ## Local development
 

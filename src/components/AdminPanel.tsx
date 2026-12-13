@@ -48,10 +48,16 @@ export default function AdminPanel({
   });
 
   // Category form
-  const [catForm, setCatForm] = useState<{ name: string; icon: string; optionIds: number[] }>({
+  const [catForm, setCatForm] = useState<{
+    name: string;
+    icon: string;
+    optionIds: number[];
+    hidden: boolean;
+  }>({
     name: "",
     icon: "🍽️",
     optionIds: [],
+    hidden: false,
   });
   const [optionForm, setOptionForm] = useState<{ name: string; icon: string; imageUrl: string }>({
     name: "",
@@ -115,6 +121,7 @@ export default function AdminPanel({
             name: catForm.name,
             icon: catForm.icon,
             optionIds: catForm.optionIds,
+            hidden: catForm.hidden,
             sortOrder: editingCat.sortOrder,
           }),
         });
@@ -127,11 +134,12 @@ export default function AdminPanel({
             name: catForm.name,
             icon: catForm.icon,
             optionIds: catForm.optionIds,
+            hidden: catForm.hidden,
             sortOrder: categories.length,
           }),
         });
       }
-      setCatForm({ name: "", icon: "🍽️", optionIds: [] });
+      setCatForm({ name: "", icon: "🍽️", optionIds: [], hidden: false });
       await onRefresh();
     } finally {
       setSaving(false);
@@ -233,7 +241,7 @@ export default function AdminPanel({
 
   function startEditCat(cat: Category) {
     setEditingCat(cat);
-    setCatForm({ name: cat.name, icon: cat.icon, optionIds: cat.optionIds ?? [] });
+    setCatForm({ name: cat.name, icon: cat.icon, optionIds: cat.optionIds ?? [], hidden: cat.hidden ?? false });
   }
 
   // ---- Menu Items ----
@@ -839,12 +847,30 @@ export default function AdminPanel({
                     </p>
                   </div>
                 )}
+                <label className="flex items-start gap-2.5 rounded-2xl border border-gray-200 bg-gray-50 px-3 py-2.5 cursor-pointer">
+                  <input
+                    type="checkbox"
+                    checked={catForm.hidden}
+                    onChange={(e) => setCatForm({ ...catForm, hidden: e.target.checked })}
+                    className="mt-0.5 w-4 h-4 accent-amber-500"
+                  />
+                  <span>
+                    <span className="block text-xs font-bold text-gray-800">
+                      🙈 Staff only — hide this section
+                    </span>
+                    <span className="block text-[11px] text-gray-500">
+                      Customers never see this section or its dishes; staff can still put them on a
+                      bill from the board.
+                    </span>
+                  </span>
+                </label>
+
                 <div className="flex gap-2">
                   <button className={btnPrimary} disabled={saving || !catForm.name.trim()} onClick={saveCategory}>
                     {saving ? "Saving…" : editingCat ? "Update" : "Add Category"}
                   </button>
                   {editingCat && (
-                    <button className={btnSecondary} onClick={() => { setEditingCat(null); setCatForm({ name: "", icon: "🍽️", optionIds: [] }); }}>
+                    <button className={btnSecondary} onClick={() => { setEditingCat(null); setCatForm({ name: "", icon: "🍽️", optionIds: [], hidden: false }); }}>
                       Cancel
                     </button>
                   )}
@@ -861,6 +887,11 @@ export default function AdminPanel({
                     <span className="text-2xl">{cat.icon}</span>
                     <span className="flex-1 font-semibold text-gray-800">
                       {cat.name}
+                      {cat.hidden && (
+                        <span className="ml-2 align-middle text-[10px] font-bold uppercase tracking-wide text-gray-500 bg-gray-100 rounded px-1">
+                          staff only
+                        </span>
+                      )}
                       {options.length > 0 && (
                         <span className="ml-2 align-middle text-[10px] font-bold uppercase tracking-wide text-gray-400 border border-gray-200 rounded px-1">
                           {cat.optionIds.length === 0
@@ -1044,6 +1075,11 @@ export default function AdminPanel({
                       <div className="flex items-baseline justify-between mt-3 mb-2">
                         <p className="text-xs font-bold text-gray-400 uppercase tracking-widest">
                           {cat.icon} {cat.name}
+                          {cat.hidden && (
+                            <span className="ml-2 text-[10px] font-bold text-gray-500 bg-gray-100 rounded px-1">
+                              staff only
+                            </span>
+                          )}
                         </p>
                         {catItems.length > 1 && (
                           <span className="text-[11px] text-gray-400">drag ⠿ to reorder</span>

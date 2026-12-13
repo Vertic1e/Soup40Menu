@@ -1,5 +1,5 @@
 import { NextResponse } from "next/server";
-import { adminDenied } from "@/lib/admin";
+import { adminDenied, isAdmin } from "@/lib/admin";
 
 import { eq, inArray } from "drizzle-orm";
 
@@ -31,9 +31,11 @@ async function setCategoryOptions(categoryId: number, value: unknown) {
   return ids;
 }
 
-export async function GET() {
+export async function GET(req: Request) {
   try {
-    return NextResponse.json(await getCategories());
+    const categories = await getCategories();
+    // Staff-only sections never reach a customer's screen.
+    return NextResponse.json(isAdmin(req) ? categories : categories.filter((category) => !category.hidden));
   } catch (error) {
     console.error(error);
     return NextResponse.json({ error: "Failed to fetch categories" }, { status: 500 });
@@ -49,6 +51,7 @@ export async function POST(req: Request) {
     const created = await db.insert(categories).values({
       name: body.name,
       icon: body.icon ?? "🍽️",
+      hidden: body.hidden === true,
       sortOrder: body.sortOrder ?? 0,
     }).returning();
     const optionIds = await setCategoryOptions(created[0].id, body.optionIds);

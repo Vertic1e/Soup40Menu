@@ -33,6 +33,8 @@ export interface Category {
   id: number;
   name: string;
   icon: string;
+  /** staff-only section — never sent to customers */
+  hidden: boolean;
   /** options this section belongs to; empty = shown under every option */
   optionIds: number[];
   sortOrder: number;

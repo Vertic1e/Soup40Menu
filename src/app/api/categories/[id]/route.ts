@@ -38,7 +38,12 @@ export async function PUT(req: Request, { params }: { params: Promise<{ id: stri
     const body = await req.json();
     const updated = await db
       .update(categories)
-      .set({ name: body.name, icon: body.icon, sortOrder: body.sortOrder })
+      .set({
+        name: body.name,
+        icon: body.icon,
+        hidden: body.hidden === undefined ? undefined : body.hidden === true,
+        sortOrder: body.sortOrder,
+      })
       .where(eq(categories.id, parseInt(id)))
       .returning();
     if (!updated[0]) return NextResponse.json({ error: "Not found" }, { status: 404 });

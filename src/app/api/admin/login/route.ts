@@ -2,6 +2,7 @@ import { NextResponse } from "next/server";
 
 import {
   ADMIN_COOKIE,
+  SESSION_MAX_AGE_SECONDS,
   adminEnabled,
   authRequired,
   passwordMatches,
@@ -33,7 +34,8 @@ export async function POST(req: Request) {
     sameSite: "lax",
     secure: process.env.NODE_ENV === "production",
     path: "/",
-    maxAge: 60 * 60 * 24 * 180,
+    // One hour: a phone left on a table stops being a way into the panel.
+    maxAge: SESSION_MAX_AGE_SECONDS,
   });
   return response;
 }
