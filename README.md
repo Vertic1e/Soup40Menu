@@ -87,10 +87,17 @@ Changes save to Postgres and appear on every phone instantly.
   Then every `/admin` page shows “Admin is turned off” and every write endpoint
   returns `403`.
 
-A PIN entry lasts **one hour** per device: after that every admin page and the
-kitchen screen ask for the PIN again, so a phone left on a table or a cook's
-tablet is not a permanent way into the panel. **Log out** in the top-right of any
-admin page (or `DELETE /api/admin/login`) ends it sooner.
+Session lengths, per device:
+
+| Who | How long | What it covers |
+| --- | --- | --- |
+| **Customer** | **4 hours** | the phone's link to its table (the `menu_guest` cookie) and the unsent cart it keeps in the browser |
+| **Manager / kitchen** | **1 hour** | the PIN entry for `/admin`, `/admin/menu`, `/admin/tables`, `/kitchen` |
+
+After that the PIN is asked again, so a phone left on a table or a cook's tablet
+is not a permanent way into the panel; a guest's abandoned cart vanishes with its
+four hours instead of lingering. **Log out** in the top-right of any admin page
+(or `DELETE /api/admin/login`) ends a staff session sooner.
 
 ### Adding a whole menu at once
 
@@ -313,9 +320,12 @@ bill charged at 0 % only shows the total, exactly as before.
   **🧾 Table 3 · printed** bar stays at the bottom with **Print again** and
   **Done** in case the dialog was cancelled or a second copy is wanted.
 - **Paper size** comes from **Admin → Menu → Info → Receipt paper**: *80 mm*
-  (standard roll) or *58 mm* (small roll). It drives the `@page` rule, so the
-  printer is already set to the right width and the dialog does not need
-  fiddling. Changing it affects the next receipt, not the ones already printed.
+  (standard roll) or *58 mm* (small roll). Thermal printers cannot print edge to
+  edge, so the sheet is laid out at the **printable** width — 72 mm on an 80 mm
+  roll, 48 mm on a 58 mm roll — with matching `@page` margins. That is why a
+  narrow roll no longer loses the right-hand column, and the 58 mm layout uses
+  bigger type (13 px items, 20 px total) because the paper is small. Changing the
+  setting affects the next receipt, not the ones already printed.
 - **Silent printing**: browsers always show the system print dialog once, and a
   web page cannot bypass that. On an Android POS device the dialog goes to the
   built-in printer after you pick it once; on a PC/mini-PC driving a USB or
@@ -468,6 +478,7 @@ and the next order at that table opens a fresh bill.
 | Guests from two phones share a bill | Correct — one bill per table until it is charged. |
 | No sound on a new order | Tap 🔔 once (browsers block audio until the page is touched); check the phone is not on silent. |
 | `/kitchen` keeps asking for the PIN | Set `KITCHEN_PASSWORD` (or use `ADMIN_PASSWORD`) in Vercel and redeploy; the PIN is case-sensitive. |
+| A 58 mm receipt is cut off on the right / unreadable | Check **Admin → Menu → Info → Receipt paper** is on *58 mm*; it lays the sheet out at 48 mm with 5 mm page margins. Printing a 58 mm receipt with the setting on *80 mm* (or the print dialog forced to A4) will clip it. |
 | Panel asks for the PIN again after an hour | On purpose — sessions last 60 minutes. Enter the PIN; everything you saved is untouched. |
 
 ## Local development

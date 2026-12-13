@@ -43,6 +43,9 @@ export default function TableOrder({
 }) {
   const cartKey = `soup40-cart-${table.id}`;
 
+  /** Same four hours the guest cookie lives: an abandoned cart does not linger. */
+  const CUSTOMER_SESSION_MS = 4 * 60 * 60 * 1000;
+
   const [restaurant] = useState<RestaurantInfo | null>(initialRestaurant);
   const [categories, setCategories] = useState<Category[]>([]);
   const [options, setOptions] = useState<MenuOption[]>([]);
@@ -130,7 +133,17 @@ export default function TableOrder({
   useEffect(() => {
     try {
       const saved = localStorage.getItem(cartKey);
-      if (saved) setCart(JSON.parse(saved));
+      if (!saved) return;
+      const parsed = JSON.parse(saved) as unknown;
+      // Older versions stored a bare array; keep those, they have no age.
+      if (Array.isArray(parsed)) {
+        setCart(parsed);
+        return;
+      }
+      const stored = parsed as { at?: number; lines?: unknown };
+      const fresh = !stored.at || Date.now() - stored.at < CUSTOMER_SESSION_MS;
+      if (fresh && Array.isArray(stored.lines)) setCart(stored.lines);
+      else localStorage.removeItem(cartKey);
     } catch {
       /* ignore corrupt storage */
     }
@@ -139,7 +152,7 @@ export default function TableOrder({
   useEffect(() => {
     try {
       if (cart.length === 0) localStorage.removeItem(cartKey);
-      else localStorage.setItem(cartKey, JSON.stringify(cart));
+      else localStorage.setItem(cartKey, JSON.stringify({ at: Date.now(), lines: cart }));
     } catch {
       /* private mode */
     }
