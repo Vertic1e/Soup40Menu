@@ -1,6 +1,16 @@
 @import "tailwindcss";
 
 /*
+ * Readability on phones: the whole app is built on rem, so lifting the root
+ * size from the browser default (16 px) to 17 px grows every word and every
+ * tap target by a step without touching each screen. The paper receipt is set
+ * in mm/px on purpose, so the printed slip keeps its own sizes.
+ */
+html {
+  font-size: 17px;
+}
+
+/*
  * Installed app (PWA): the window has no browser chrome, so keep the content
  * clear of the notch and the home indicator.
  */

@@ -181,9 +181,6 @@ export default function MenuPage() {
                 >
                   {item.name}
                 </p>
-                {item.price && (
-                  <p className="text-amber-700 font-semibold text-sm mt-1">{item.price}</p>
-                )}
               </button>
             ))}
           </div>

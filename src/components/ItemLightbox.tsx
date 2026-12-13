@@ -85,9 +85,6 @@ export default function ItemLightbox({ item, category, onClose }: Props) {
         {item.description && (
           <p className="text-gray-500 text-sm mt-2">{item.description}</p>
         )}
-        {item.price && (
-          <p className="text-amber-700 font-bold text-lg mt-2">{item.price}</p>
-        )}
       </div>
     </div>
   );

@@ -245,8 +245,13 @@ once: the whole bill prints and the table is cleared for the next customer.
 - Category tabs and dish cards; a dish switched off by staff shows **Sold out**
   and cannot be ordered.
 - Tapping dishes builds a cart; **Add to bill** appends to the table's open bill.
-- **Your bill** lists everything ordered at the table so far, with the total in
-  `$` and `៛`, and asks staff to charge it when they are done.
+- **No prices on the customer page.** Dishes, the cart and **Your bill** show
+  what was ordered and whether it has been served — never an amount. Guests see
+  the money on the paper bill only, so nothing on the phone can be mistaken for
+  the price of the whole table (or argued over). Staff screens, the charge
+  screen and the printed receipt still show every amount.
+- **Your bill** lists everything ordered at the table so far and asks staff to
+  charge it when they are done.
 - **Footer** shows the WiFi password, phone, directions, Telegram and any free
   text (opening hours, address, thank-you note).
 
@@ -409,8 +414,14 @@ from their phone: a two-tone chime played twice, a short buzz on phones, and a
 A bill no longer has a single "served" switch — each line does.
 
 - On the board, every dish on a bill has a circle: **tap it** to mark that dish
-  served (green tick, struck through), tap again to undo. The bill header shows
-  `2/5 served`, so you can see at a glance which dishes are still in the kitchen.
+  served (green tick, struck through). The bill header shows `2/5 served`, so
+  you can see at a glance which dishes are still in the kitchen.
+- **Un-serving asks first.** Tapping a dish that is already served opens a
+  question — *"Mark 2 × Tom Yum Soup as not served?"* — with **Keep served** or
+  **Un-serve**. Same on the kitchen screen, for a single dish and for
+  **All served → reopen**. Serving stays one tap; only undoing needs confirming,
+  so a thumb landing on the wrong line during service cannot quietly send a
+  finished plate back to the kitchen.
 - **✓ All served** marks every line at once. The bill's own status follows the
   lines automatically: all served → `served`, anything pending → back to `open`.
   Charging still settles the whole bill.
@@ -421,6 +432,20 @@ Behind it: `order_items.served_at`, toggled with
 `PATCH /api/orders/<id>/items/<itemId>` and `{ "served": true }` (admin cookie
 required). New lines — from the customer or from staff — arrive unserved and put
 a fully-served bill back to `open`.
+
+### Text size
+
+The app is built on `rem`, and the root size is set once in
+`src/app/globals.css`:
+
+```
+html { font-size: 17px; }   /* browser default is 16 px */
+```
+
+Everything — customer menu, cart, staff board, kitchen screen, admin forms —
+scales from that one number, so a step up in readable type is a one-line change.
+The paper receipt deliberately uses millimetres and pixels and keeps its own
+sizes (see **Receipts**).
 
 ### Branding the customer view
 
