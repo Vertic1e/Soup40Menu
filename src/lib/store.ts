@@ -1,4 +1,4 @@
-import { asc } from "drizzle-orm";
+import { asc, eq, inArray } from "drizzle-orm";
 
 import { getDb, hasDatabase } from "@/db";
 import { ensureSchemaReady } from "@/lib/schema-ready";
@@ -7,6 +7,7 @@ import {
   categoryOptions as categoryOptionsTable,
   menuItems as menuItemsTable,
   menuOptions as menuOptionsTable,
+  optionRequiredItems as optionRequiredItemsTable,
   restaurantInfo as restaurantTable,
 } from "@/db/schema";
 import {
@@ -39,10 +40,20 @@ export async function getOptions(): Promise<MenuOption[]> {
   if (!hasDatabase()) return [];
   await ensureSchemaReady().catch(() => {});
   try {
-    return (await getDb()
+    const rows = (await getDb()
       .select()
       .from(menuOptionsTable)
-      .orderBy(asc(menuOptionsTable.sortOrder), asc(menuOptionsTable.id))) as MenuOption[];
+      .orderBy(asc(menuOptionsTable.sortOrder), asc(menuOptionsTable.id))) as Omit<MenuOption, "requiredItemIds">[];
+
+    const links = await getDb().select().from(optionRequiredItemsTable);
+    const byOption = new Map<number, number[]>();
+    for (const link of links) {
+      const list = byOption.get(link.optionId) ?? [];
+      list.push(link.menuItemId);
+      byOption.set(link.optionId, list);
+    }
+
+    return rows.map((row) => ({ ...row, requiredItemIds: byOption.get(row.id) ?? [] })) as MenuOption[];
   } catch (error) {
     console.error("options query failed:", error);
     return [];
@@ -85,4 +96,36 @@ export async function getMenuItems(): Promise<MenuItem[]> {
     console.error("menu items query failed, serving static menu:", error);
     return staticMenuItems();
   }
+}
+
+/**
+ * Replaces the "start with these" dishes of one dining option. Only real dish
+ * ids are kept, so a deleted dish cannot leave a dangling requirement behind.
+ */
+export async function replaceOptionRequiredItems(optionId: number, value: unknown): Promise<number[]> {
+  const db = getDb();
+  const requested = [...new Set(
+    (Array.isArray(value) ? value : [])
+      .map((id) => Number(id))
+      .filter((id) => Number.isInteger(id) && id > 0),
+  )];
+
+  let ids = requested;
+  if (requested.length > 0) {
+    const existing = await db
+      .select({ id: menuItemsTable.id })
+      .from(menuItemsTable)
+      .where(inArray(menuItemsTable.id, requested));
+    const allowed = new Set(existing.map((row) => row.id));
+    ids = requested.filter((id) => allowed.has(id));
+  }
+
+  await db.delete(optionRequiredItemsTable).where(eq(optionRequiredItemsTable.optionId, optionId));
+  if (ids.length > 0) {
+    await db
+      .insert(optionRequiredItemsTable)
+      .values(ids.map((menuItemId) => ({ optionId, menuItemId })))
+      .onConflictDoNothing();
+  }
+  return ids;
 }

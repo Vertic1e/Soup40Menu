@@ -58,6 +58,13 @@ create table if not exists menu_items (
   hidden boolean not null default false,
   sort_order integer not null default 0,
   created_at timestamp default now()
+);
+
+-- dishes a customer must add before the rest of the menu opens for an option
+create table if not exists option_required_items (
+  option_id integer not null references menu_options(id) on delete cascade,
+  menu_item_id integer not null references menu_items(id) on delete cascade,
+  primary key (option_id, menu_item_id)
 );`;
 
 export const ORDER_SCHEMA_SQL = `create table if not exists restaurant_tables (
@@ -161,6 +168,19 @@ begin
   if exists (select 1 from information_schema.tables where table_schema = 'public' and table_name = 'order_items') then
     alter table order_items add column if not exists source text not null default 'customer';
     alter table order_items add column if not exists served_at timestamp;
+    -- the dining option ("Dine in", "Takeaway"…) the guest picked for this line
+    alter table order_items add column if not exists option_id integer;
+    alter table order_items add column if not exists option_name text;
+  end if;
+
+  -- "start with one of these" dishes per dining option
+  if exists (select 1 from information_schema.tables where table_schema = 'public' and table_name = 'menu_options')
+     and exists (select 1 from information_schema.tables where table_schema = 'public' and table_name = 'menu_items') then
+    create table if not exists option_required_items (
+      option_id integer not null references menu_options(id) on delete cascade,
+      menu_item_id integer not null references menu_items(id) on delete cascade,
+      primary key (option_id, menu_item_id)
+    );
   end if;
 end $$;
 `;

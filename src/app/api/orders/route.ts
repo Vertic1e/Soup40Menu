@@ -55,7 +55,7 @@ export async function POST(req: Request) {
     const body = (await req.json().catch(() => ({}))) as {
       tableToken?: string;
       note?: string;
-      items?: { menuItemId?: number; quantity?: number; note?: string }[];
+      items?: { menuItemId?: number; quantity?: number; note?: string; optionId?: number }[];
     };
 
     if (!body.tableToken) {
@@ -67,10 +67,15 @@ export async function POST(req: Request) {
     }
 
     const items = (body.items ?? [])
-      .filter((item): item is { menuItemId: number; quantity: number; note?: string } =>
+      .filter((item): item is { menuItemId: number; quantity: number; note?: string; optionId?: number } =>
         Number.isFinite(item.menuItemId) && Number(item.menuItemId) > 0,
       )
-      .map((item) => ({ menuItemId: Number(item.menuItemId), quantity: Number(item.quantity) || 1, note: item.note ?? null }));
+      .map((item) => ({
+        menuItemId: Number(item.menuItemId),
+        quantity: Number(item.quantity) || 1,
+        note: item.note ?? null,
+        optionId: Number(item.optionId) > 0 ? Number(item.optionId) : null,
+      }));
 
     if (items.length === 0) {
       return NextResponse.json({ error: "Your order is empty" }, { status: 400 });

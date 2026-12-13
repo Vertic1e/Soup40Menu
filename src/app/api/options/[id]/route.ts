@@ -4,6 +4,7 @@ import { eq } from "drizzle-orm";
 import { adminDenied } from "@/lib/admin";
 import { getDb } from "@/db";
 import { menuOptions } from "@/db/schema";
+import { replaceOptionRequiredItems } from "@/lib/store";
 
 export async function PUT(req: Request, { params }: { params: Promise<{ id: string }> }) {
   const denied = adminDenied(req);
@@ -25,7 +26,8 @@ export async function PUT(req: Request, { params }: { params: Promise<{ id: stri
       .where(eq(menuOptions.id, Number(id)))
       .returning();
     if (!updated) return NextResponse.json({ error: "Not found" }, { status: 404 });
-    return NextResponse.json(updated);
+    const requiredItemIds = await replaceOptionRequiredItems(updated.id, body.requiredItemIds);
+    return NextResponse.json({ ...updated, requiredItemIds });
   } catch (error) {
     console.error(error);
     return NextResponse.json({ error: "Failed to update the option" }, { status: 500 });

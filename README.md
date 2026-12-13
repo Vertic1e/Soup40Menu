@@ -208,6 +208,15 @@ Some places want the guest to choose before browsing: **Dine in / Takeaway**,
 - **Photos**: upload from the phone (downscaled to 700px and stored in the
   database as base64, like dish photos) or paste an image URL. Without one the
   card shows the restaurant logo on a soft background — no emoji.
+- **Start with one of these (optional)** — in the option form, tick the dishes a
+  guest must add before the rest of the menu opens for that option (a takeaway
+  box, a drink, the set item). The customer who picks that option sees **“Start
+  with one of these”** with just those dishes; adding **any one** of them opens
+  the menu. A dish already on the table's bill counts too, so a second round
+  never asks again, and a sold-out starter never locks the menu.
+  The server enforces it as well: an order that skips the starter is refused
+  with *“Add one of the required starting dishes for this option first”*, and
+  because the check also looks at the open bill it stays correct across phones.
 - **Customer cards are a grid** — two per row on a phone, three on a tablet,
   each a square-ish photo with the option name and how many sections it holds.
 - **Admin → Menu → Categories**: each category has a **Shown after choosing**
@@ -432,6 +441,13 @@ A bill no longer has a single "served" switch — each line does.
   Charging still settles the whole bill.
 - Guests see it too: their bill on `/t/<table-token>` marks each dish
   `✓ served` as it comes out, so they know what is still coming.
+- **The dining option travels with every dish.** Whatever the guest picked on
+  the scan-in card (`Dine in`, `Takeaway`, …) is copied onto each line when the
+  order is placed (`order_items.option_name`) and shown as a small chip on the
+  **kitchen screen** (blue), the **staff board** (amber) and the guest's own
+  bill — so a takeaway bowl is never plated by mistake. Dishes a staff member
+  adds from the board carry no chip, because staff pick for the table, not the
+  guest.
 
 Behind it: `order_items.served_at`, toggled with
 `PATCH /api/orders/<id>/items/<itemId>` and `{ "served": true }` (admin cookie

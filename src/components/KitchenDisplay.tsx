@@ -10,6 +10,8 @@ type Line = {
   name: string;
   quantity: number;
   note: string | null;
+  /** dining option the guest picked ("Dine in", "Takeaway"…) */
+  optionName?: string | null;
   source?: string;
   servedAt?: string | null;
 };
@@ -294,6 +296,11 @@ export default function KitchenDisplay() {
                               >
                                 {line.name}
                               </span>
+                              {line.optionName && (
+                                <span className="mt-1 inline-block rounded bg-sky-500/15 px-1.5 py-0.5 text-[10px] font-black uppercase tracking-wide text-sky-300">
+                                  {line.optionName}
+                                </span>
+                              )}
                               {line.note && (
                                 <span className="block text-[11px] text-amber-300/80 mt-0.5">📝 {line.note}</span>
                               )}

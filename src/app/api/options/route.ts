@@ -3,7 +3,7 @@ import { NextResponse } from "next/server";
 import { adminDenied } from "@/lib/admin";
 import { getDb } from "@/db";
 import { menuOptions } from "@/db/schema";
-import { getOptions } from "@/lib/store";
+import { getOptions, replaceOptionRequiredItems } from "@/lib/store";
 
 export const dynamic = "force-dynamic";
 
@@ -35,7 +35,8 @@ export async function POST(req: Request) {
         sortOrder: existing.length,
       })
       .returning();
-    return NextResponse.json(created, { status: 201 });
+    const requiredItemIds = await replaceOptionRequiredItems(created.id, body.requiredItemIds);
+    return NextResponse.json({ ...created, requiredItemIds }, { status: 201 });
   } catch (error) {
     console.error(error);
     return NextResponse.json({ error: "Failed to create the option" }, { status: 500 });

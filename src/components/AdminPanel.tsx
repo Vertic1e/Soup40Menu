@@ -58,10 +58,17 @@ export default function AdminPanel({
     optionIds: [],
     hidden: false,
   });
-  const [optionForm, setOptionForm] = useState<{ name: string; icon: string; imageUrl: string }>({
+  const [optionForm, setOptionForm] = useState<{
+    name: string;
+    icon: string;
+    imageUrl: string;
+    /** dishes the guest must add before the menu opens for this option */
+    requiredItemIds: number[];
+  }>({
     name: "",
     icon: "🍽️",
     imageUrl: "",
+    requiredItemIds: [],
   });
   const [editingOption, setEditingOption] = useState<MenuOption | null>(null);
   const [editingCat, setEditingCat] = useState<Category | null>(null);
@@ -187,6 +194,7 @@ export default function AdminPanel({
             name: optionForm.name,
             icon: optionForm.icon,
             imageUrl: optionForm.imageUrl || null,
+            requiredItemIds: optionForm.requiredItemIds,
             sortOrder: editingOption.sortOrder,
           }),
         });
@@ -196,13 +204,14 @@ export default function AdminPanel({
           method: "POST",
           headers: { "Content-Type": "application/json" },
           body: JSON.stringify({
-          name: optionForm.name,
-          icon: optionForm.icon,
-          imageUrl: optionForm.imageUrl || null,
-        }),
+            name: optionForm.name,
+            icon: optionForm.icon,
+            imageUrl: optionForm.imageUrl || null,
+            requiredItemIds: optionForm.requiredItemIds,
+          }),
         });
       }
-      setOptionForm({ name: "", icon: "🍽️", imageUrl: "" });
+      setOptionForm({ name: "", icon: "🍽️", imageUrl: "", requiredItemIds: [] });
       await onRefresh();
     } finally {
       setSaving(false);
@@ -649,6 +658,57 @@ export default function AdminPanel({
                     used.
                   </p>
                 </div>
+                <div>
+                  <label className={labelClass}>Start with one of these (optional)</label>
+                  <p className="text-[11px] text-gray-400 mb-1.5">
+                    A guest who picks this option must add <b>one</b> of the dishes below before the
+                    rest of the menu opens — a takeaway box, a drink, a set item. Leave empty for no
+                    requirement.
+                  </p>
+                  <div className="max-h-52 overflow-y-auto rounded-xl border border-gray-200 bg-white divide-y divide-gray-50">
+                    {menuItems.length === 0 && (
+                      <p className="px-3 py-3 text-xs text-gray-400">No dishes yet.</p>
+                    )}
+                    {categories.map((cat) => {
+                      const list = menuItems.filter((item) => item.categoryId === cat.id);
+                      if (list.length === 0) return null;
+                      return (
+                        <div key={cat.id} className="px-3 py-2">
+                          <p className="text-[10px] font-black uppercase tracking-widest text-gray-400 mb-1">
+                            {cat.name}
+                          </p>
+                          <div className="flex flex-wrap gap-1.5">
+                            {list.map((item) => {
+                              const on = optionForm.requiredItemIds.includes(item.id);
+                              return (
+                                <button
+                                  key={item.id}
+                                  type="button"
+                                  onClick={() =>
+                                    setOptionForm({
+                                      ...optionForm,
+                                      requiredItemIds: on
+                                        ? optionForm.requiredItemIds.filter((id) => id !== item.id)
+                                        : [...optionForm.requiredItemIds, item.id],
+                                    })
+                                  }
+                                  className="rounded-lg border px-2 py-1 text-[11px] font-bold transition-all"
+                                  style={
+                                    on
+                                      ? { background: "#fef3c7", borderColor: "#f59e0b", color: "#92400e" }
+                                      : { background: "#fff", borderColor: "#e5e7eb", color: "#4b5563" }
+                                  }
+                                >
+                                  {item.name}
+                                </button>
+                              );
+                            })}
+                          </div>
+                        </div>
+                      );
+                    })}
+                  </div>
+                </div>
                 <div className="flex gap-2">
                   <button
                     className={btnPrimary}
@@ -662,7 +722,7 @@ export default function AdminPanel({
                       className={btnSecondary}
                       onClick={() => {
                         setEditingOption(null);
-                        setOptionForm({ name: "", icon: "🍽️", imageUrl: "" });
+                        setOptionForm({ name: "", icon: "🍽️", imageUrl: "", requiredItemIds: [] });
                       }}
                     >
                       Cancel
@@ -710,6 +770,14 @@ export default function AdminPanel({
                                 ? "no categories yet"
                                 : attached.map((cat) => cat.name).join(" · ")}
                             </p>
+                            {(option.requiredItemIds ?? []).length > 0 && (
+                              <p className="text-[11px] font-semibold text-amber-700 truncate">
+                                starts with:{" "}
+                                {(option.requiredItemIds ?? [])
+                                  .map((id) => menuItems.find((item) => item.id === id)?.name ?? "—")
+                                  .join(" / ")}
+                              </p>
+                            )}
                           </div>
                           <div className="flex flex-col">
                             <button
@@ -740,6 +808,7 @@ export default function AdminPanel({
                                 name: option.name,
                                 icon: option.icon,
                                 imageUrl: option.imageUrl ?? "",
+                                requiredItemIds: option.requiredItemIds ?? [],
                               });
                             }}
                             className="p-1.5 rounded-lg hover:bg-amber-50 text-amber-600 transition-all"

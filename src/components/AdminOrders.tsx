@@ -14,6 +14,8 @@ type OrderItem = {
   quantity: number;
   unitPriceCents: number;
   note: string | null;
+  /** dining option the guest picked ("Dine in", "Takeaway"…) */
+  optionName?: string | null;
   source?: string;
   servedAt?: string | null;
 };
@@ -465,6 +467,11 @@ export default function AdminOrders({
                         style={{ fontFamily: "'Noto Sans Khmer', sans-serif" }}
                       >
                         {item.quantity} × {item.name}
+                        {item.optionName && (
+                          <span className="ml-1.5 rounded bg-amber-100 px-1.5 py-0.5 align-middle text-[10px] font-bold uppercase tracking-wide text-amber-800 no-underline">
+                            {item.optionName}
+                          </span>
+                        )}
                         {item.note && <span className="ml-1 text-amber-700 no-underline"> · {item.note}</span>}
                       </span>
                       <span className={`text-xs shrink-0 ${served ? "text-gray-300" : "text-gray-600"}`}>
