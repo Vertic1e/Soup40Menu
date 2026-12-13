@@ -18,8 +18,8 @@ export default function MenuPage() {
     try {
       const [infoRes, catsRes, itemsRes] = await Promise.all([
         fetch("/api/restaurant"),
-        fetch("/api/categories"),
-        fetch("/api/menu-items"),
+        fetch("/api/categories", { cache: "no-store" }),
+        fetch("/api/menu-items", { cache: "no-store" }),
       ]);
       const infoData = await infoRes.json();
       const catsData: Category[] = await catsRes.json();
@@ -27,9 +27,13 @@ export default function MenuPage() {
       setInfo(infoData);
       setCategories(catsData);
       setMenuItems(itemsData.filter((item) => !item.hidden));
-      if (catsData.length > 0 && activeCategory === null) {
-        setActiveCategory(catsData[0].id);
-      }
+      // Keep the open tab if it is still on the menu; if staff just hid it (or
+      // it was deleted), fall back to the first section instead of a blank page.
+      setActiveCategory((current) =>
+        current !== null && catsData.some((category) => category.id === current)
+          ? current
+          : (catsData[0]?.id ?? null),
+      );
     } catch (e) {
       console.error(e);
     } finally {

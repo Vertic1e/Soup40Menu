@@ -184,9 +184,11 @@ kitchen keeps aside — make the **section** hidden instead of every dish:
 - **Admin → Menu → Categories**: tick **“🙈 Staff only — hide this section”** when
   adding or editing a category. The list marks it `staff only`.
 - Customers never receive that category **or any dish inside it**:
-  `/api/categories` and `/api/menu-items` drop hidden sections unless the request
-  carries the admin cookie, so the menu page, the ordering page and the option
-  chooser never show a trace of it.
+  `/api/categories` and `/api/menu-items` always answer with the public list —
+  including on the manager's own phone, which carries the admin cookie and used
+  to get the hidden section back on the customer page. The staff screens ask for
+  the full list explicitly (`?all=1`, admin cookie checked), so hiding a section
+  now really does hide it from every customer view, on every device.
 - Staff still get everything: on the board, **Add dish** keeps the section's
   dishes in the **🙈 Staff only** chip (the section's own chip is not shown,
   because nobody can sell it to a guest), and **Modify → Add a dish** tags them

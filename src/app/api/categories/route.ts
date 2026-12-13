@@ -34,8 +34,13 @@ async function setCategoryOptions(categoryId: number, value: unknown) {
 export async function GET(req: Request) {
   try {
     const categories = await getCategories();
-    // Staff-only sections never reach a customer's screen.
-    return NextResponse.json(isAdmin(req) ? categories : categories.filter((category) => !category.hidden));
+    // A staff-only section never reaches a customer's screen — not even when
+    // the phone asking is the manager's own phone with the admin cookie on it
+    // (that is exactly how a hidden section used to leak back into the menu).
+    // Staff who need the full list ask for it explicitly with ?all=1.
+    const wantsAll = new URL(req.url).searchParams.get("all") === "1";
+    if (wantsAll && isAdmin(req)) return NextResponse.json(categories);
+    return NextResponse.json(categories.filter((category) => !category.hidden));
   } catch (error) {
     console.error(error);
     return NextResponse.json({ error: "Failed to fetch categories" }, { status: 500 });
