@@ -24,6 +24,13 @@ export const ADMIN_COOKIE = "menu_admin";
  */
 export const KITCHEN_COOKIE = "menu_kitchen";
 
+/**
+ * How long a PIN entry stays valid (admin and kitchen alike). Short on purpose:
+ * a phone left on a table, or a cook's tablet, stops being a way into the panel
+ * after an hour and asks for the PIN again.
+ */
+export const SESSION_MAX_AGE_SECONDS = 60 * 60;
+
 export function adminEnabled(): boolean {
   return process.env.ADMIN_ENABLED === "true" && hasDatabase();
 }

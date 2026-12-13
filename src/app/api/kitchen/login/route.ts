@@ -2,6 +2,7 @@ import { NextResponse } from "next/server";
 
 import {
   KITCHEN_COOKIE,
+  SESSION_MAX_AGE_SECONDS,
   adminEnabled,
   kitchenAuthRequired,
   kitchenPasswordMatches,
@@ -30,7 +31,8 @@ export async function POST(req: Request) {
     sameSite: "lax",
     secure: process.env.NODE_ENV === "production",
     path: "/",
-    maxAge: 60 * 60 * 24 * 180,
+    // One hour, like the manager session.
+    maxAge: SESSION_MAX_AGE_SECONDS,
   });
   return response;
 }

@@ -36,6 +36,7 @@ create table if not exists categories (
   id serial primary key,
   name text not null,
   icon text not null default '🍽️',
+  hidden boolean not null default false,
   sort_order integer not null default 0,
   created_at timestamp default now()
 );
@@ -122,6 +123,8 @@ begin
   end if;
 
   if exists (select 1 from information_schema.tables where table_schema = 'public' and table_name = 'categories') then
+    alter table categories add column if not exists hidden boolean not null default false;
+
     create table if not exists menu_options (
       id serial primary key,
       name text not null,

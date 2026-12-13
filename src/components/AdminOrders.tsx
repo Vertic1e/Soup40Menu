@@ -819,11 +819,14 @@ function AddDishesSheet({
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [activeCategory, setActiveCategory] = useState<number | null>(categories[0]?.id ?? null);
-  const hiddenItems = menuItems.filter((item) => item.hidden);
+  // Staff-only = the dish is flagged, or its whole section is staff-only.
+  const hiddenSections = new Set(categories.filter((cat) => cat.hidden).map((cat) => cat.id));
+  const staffOnly = (item: MenuItem) => item.hidden || hiddenSections.has(item.categoryId);
+  const hiddenItems = menuItems.filter(staffOnly);
   const shownItems =
     activeCategory === STAFF_ONLY
       ? hiddenItems
-      : menuItems.filter((item) => item.categoryId === activeCategory);
+      : menuItems.filter((item) => item.categoryId === activeCategory && !staffOnly(item));
 
   const lines = Object.entries(quantities)
     .map(([id, quantity]) => ({ item: menuItems.find((entry) => entry.id === Number(id)), quantity }))
@@ -870,7 +873,9 @@ function AddDishesSheet({
         </div>
 
         <div className="px-4 pt-3 flex gap-2 overflow-x-auto">
-          {categories.map((category) => (
+          {categories
+            .filter((category) => !category.hidden)
+            .map((category) => (
             <button
               key={category.id}
               onClick={() => setActiveCategory(category.id)}

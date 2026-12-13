@@ -3,13 +3,20 @@ import { adminDenied, isAdmin } from "@/lib/admin";
 
 import { getDb } from "@/db";
 import { menuItems } from "@/db/schema";
-import { getMenuItems } from "@/lib/store";
+import { getCategories, getMenuItems } from "@/lib/store";
 
 export async function GET(req: Request) {
   try {
     const items = await getMenuItems();
-    // Hidden dishes are staff-only: they never reach a customer's screen.
-    return NextResponse.json(isAdmin(req) ? items : items.filter((item) => !item.hidden));
+    if (isAdmin(req)) return NextResponse.json(items);
+
+    // Staff-only dishes — flagged individually or living in a staff-only
+    // section — never reach a customer's screen.
+    const categories = await getCategories();
+    const hiddenSections = new Set(categories.filter((category) => category.hidden).map((category) => category.id));
+    return NextResponse.json(
+      items.filter((item) => !item.hidden && !hiddenSections.has(item.categoryId)),
+    );
   } catch (error) {
     console.error(error);
     return NextResponse.json({ error: "Failed to fetch menu items" }, { status: 500 });
