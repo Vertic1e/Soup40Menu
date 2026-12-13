@@ -26,6 +26,11 @@ export interface MenuOption {
   /** photo shown on the option card (URL or base64 data URL) */
   imageUrl: string | null;
   sortOrder: number;
+  /**
+   * Dishes the guest must add before the rest of the menu opens for this
+   * option ("Takeaway needs a box"). Adding any one of them is enough.
+   */
+  requiredItemIds: number[];
   createdAt?: string | null;
 }
 

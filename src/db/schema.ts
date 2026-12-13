@@ -46,6 +46,23 @@ export const categories = pgTable("categories", {
   createdAt: timestamp("created_at").defaultNow(),
 });
 
+/**
+ * Dishes a guest must add before the menu opens for that option: "Takeaway
+ * needs a box", "Dine in starts with a drink". Any one of them is enough.
+ */
+export const optionRequiredItems = pgTable(
+  "option_required_items",
+  {
+    optionId: integer("option_id")
+      .notNull()
+      .references(() => menuOptions.id, { onDelete: "cascade" }),
+    menuItemId: integer("menu_item_id")
+      .notNull()
+      .references(() => menuItems.id, { onDelete: "cascade" }),
+  },
+  (table) => [primaryKey({ columns: [table.optionId, table.menuItemId] })],
+);
+
 /** A section can sit under several options; no rows = shown under all of them. */
 export const categoryOptions = pgTable(
   "category_options",
@@ -126,6 +143,9 @@ export const orderItems = pgTable("order_items", {
   note: text("note"),
   /** who put the line on the bill: "customer" (QR order) or "staff" */
   source: text("source").notNull().default("customer"),
+  /** the dining option picked for this line ("Dine in", "Takeaway"…) */
+  optionId: integer("option_id"),
+  optionName: text("option_name"),
   /** when the kitchen marked this line as served (null = still pending) */
   servedAt: timestamp("served_at"),
   createdAt: timestamp("created_at").defaultNow(),

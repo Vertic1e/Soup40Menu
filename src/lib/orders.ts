@@ -4,6 +4,8 @@ import { and, asc, desc, eq, inArray, isNull, ne, sql } from "drizzle-orm";
 import { getDb } from "@/db";
 import {
   menuItems as menuItemsTable,
+  menuOptions as menuOptionsTable,
+  optionRequiredItems as optionRequiredItemsTable,
   orderItems as orderItemsTable,
   orders as ordersTable,
   restaurantTables as tablesTable,
@@ -20,6 +22,8 @@ export type OrderItemView = {
   unitPriceCents: number;
   quantity: number;
   note: string | null;
+  /** the dining option this line was ordered under ("Dine in", "Takeaway"…)*/
+  optionName: string | null;
   /** "customer" for QR orders, "staff" for dishes added from the board */
   source: string;
   /** null until the kitchen marks this line served */
@@ -201,6 +205,7 @@ async function hydrate(rows: OrderRow[]): Promise<OrderView[]> {
       unitPriceCents: item.unitPriceCents,
       quantity: item.quantity,
       note: item.note,
+      optionName: item.optionName ?? null,
       source: item.source ?? "customer",
       servedAt: toIso(item.servedAt),
     });
@@ -281,7 +286,13 @@ export async function getOrder(id: number): Promise<OrderView | null> {
   return order ?? null;
 }
 
-export type NewOrderItem = { menuItemId: number; quantity: number; note?: string | null };
+export type NewOrderItem = {
+  menuItemId: number;
+  quantity: number;
+  note?: string | null;
+  /** dining option the guest picked on the scan-in card */
+  optionId?: number | null;
+};
 
 /**
  * The open ticket ("order ticket") of a table: every order from that table is
@@ -323,23 +334,66 @@ export async function createOrder(input: {
   const byId = new Map(menu.map((item) => [item.id, item]));
   const rate = khrPerUsd();
 
+  // The dining option picked on the scan-in card is copied onto each line, so
+  // the kitchen and the board can see "Dine in" / "Takeaway" per dish.
+  const optionIds = [
+    ...new Set(
+      input.items
+        .map((item) => Number(item.optionId))
+        .filter((id) => Number.isInteger(id) && id > 0),
+    ),
+  ];
+  const optionRows = optionIds.length
+    ? await db
+        .select({ id: menuOptionsTable.id, name: menuOptionsTable.name })
+        .from(menuOptionsTable)
+        .where(inArray(menuOptionsTable.id, optionIds))
+    : [];
+  const optionNameById = new Map(optionRows.map((option) => [option.id, option.name]));
+
   const values = input.items.flatMap((item) => {
     const menuItem = byId.get(item.menuItemId);
     if (!menuItem || !menuItem.available) return [];
     const quantity = Math.max(1, Math.min(99, Math.trunc(item.quantity)));
     const note = (item.note ?? input.note ?? "").trim();
+    const optionId = Number(item.optionId);
+    const optionName = optionNameById.get(optionId) ?? null;
     return [{
       menuItemId: menuItem.id,
       name: menuItem.name,
       unitPriceCents: parsePriceToCents(menuItem.price, rate),
       quantity,
       note: note ? note.slice(0, 200) : null,
+      optionId: optionName ? optionId : null,
+      optionName,
     }];
   });
 
   if (values.length === 0) throw new Error("None of those items are available");
 
   const active = await getActiveTicket(input.tableId);
+
+  // A dining option can insist on a starter ("Takeaway needs a box", "Dine in
+  // starts with a drink"). At least one of those dishes has to be in this order
+  // or already on the table's open bill, otherwise the order is refused.
+  const requiredOptionIds = [...new Set(values.map((value) => value.optionId).filter((id): id is number => Boolean(id)))];
+  if (input.customerToken !== "staff" && requiredOptionIds.length > 0) {
+    const required = await db
+      .select({ menuItemId: optionRequiredItemsTable.menuItemId })
+      .from(optionRequiredItemsTable)
+      .where(inArray(optionRequiredItemsTable.optionId, requiredOptionIds));
+    if (required.length > 0) {
+      const starters = new Set(required.map((row) => row.menuItemId));
+      const ordered = values.some((value) => starters.has(value.menuItemId));
+      const alreadyOnBill = (active?.items ?? []).some(
+        (item) => item.menuItemId !== null && starters.has(item.menuItemId),
+      );
+      if (!ordered && !alreadyOnBill) {
+        throw new Error("Add one of the required starting dishes for this option first");
+      }
+    }
+  }
+
   const appended = Boolean(active);
 
   let orderId = active?.id;
