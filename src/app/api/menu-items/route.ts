@@ -8,7 +8,10 @@ import { getCategories, getMenuItems } from "@/lib/store";
 export async function GET(req: Request) {
   try {
     const items = await getMenuItems();
-    if (isAdmin(req)) return NextResponse.json(items);
+    // Same rule as categories: the public list is public for everybody, and
+    // staff ask for the full list with ?all=1 (their admin cookie is checked).
+    const wantsAll = new URL(req.url).searchParams.get("all") === "1";
+    if (wantsAll && isAdmin(req)) return NextResponse.json(items);
 
     // Staff-only dishes — flagged individually or living in a staff-only
     // section — never reach a customer's screen.

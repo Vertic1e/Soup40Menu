@@ -18,8 +18,8 @@ export default function AdminMenuEditor() {
   const load = useCallback(async () => {
     const [infoRes, catsRes, itemsRes, optionsRes] = await Promise.all([
       fetch("/api/restaurant", { cache: "no-store" }),
-      fetch("/api/categories", { cache: "no-store" }),
-      fetch("/api/menu-items", { cache: "no-store" }),
+      fetch("/api/categories?all=1", { cache: "no-store" }),
+      fetch("/api/menu-items?all=1", { cache: "no-store" }),
       fetch("/api/options", { cache: "no-store" }),
     ]);
     setInfo(await infoRes.json().catch(() => null));

@@ -62,8 +62,8 @@ export default function TableOrder({
   const loadMenu = useCallback(async () => {
     try {
       const [catsRes, itemsRes, optionsRes] = await Promise.all([
-        fetch("/api/categories"),
-        fetch("/api/menu-items"),
+        fetch("/api/categories", { cache: "no-store" }),
+        fetch("/api/menu-items", { cache: "no-store" }),
         fetch("/api/options"),
       ]);
       const cats: Category[] = await catsRes.json();

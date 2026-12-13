@@ -141,7 +141,11 @@ export default function AdminOrders({
   }, []);
 
   const loadMenu = useCallback(async () => {
-    const [itemsRes, catsRes] = await Promise.all([fetch("/api/menu-items"), fetch("/api/categories")]);
+    // Staff see everything, staff-only sections included.
+    const [itemsRes, catsRes] = await Promise.all([
+      fetch("/api/menu-items?all=1", { cache: "no-store" }),
+      fetch("/api/categories?all=1", { cache: "no-store" }),
+    ]);
     setMenuItems(await itemsRes.json());
     setCategories(await catsRes.json());
   }, []);
