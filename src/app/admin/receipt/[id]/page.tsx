@@ -40,7 +40,10 @@ export default async function ReceiptPage({ params }: { params: Promise<{ id: st
   const rate = order.exchangeRate || 4000;
 
   return (
-    <main className="min-h-screen py-6 px-4 flex flex-col items-center gap-4" style={{ background: "#f5f0eb" }}>
+    <main
+      className="min-h-screen py-6 px-4 flex flex-col items-center gap-4 print:p-0 print:gap-0"
+      style={{ background: "#f5f0eb" }}
+    >
       <div className="print:hidden flex items-center gap-2">
         <PrintButton />
         <Link href="/admin" className="px-5 py-3 rounded-full bg-white text-gray-700 text-sm font-semibold shadow-sm">

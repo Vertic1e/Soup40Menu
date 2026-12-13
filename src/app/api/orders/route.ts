@@ -15,6 +15,9 @@ export const dynamic = "force-dynamic";
 
 const GUEST_COOKIE = "menu_guest";
 
+/** A customer's phone stays linked to its table for four hours. */
+const GUEST_SESSION_SECONDS = 60 * 60 * 4;
+
 /** Admin: every order, newest first. */
 export async function GET(req: Request) {
   const denied = adminDenied(req);
@@ -91,7 +94,7 @@ export async function POST(req: Request) {
         sameSite: "lax",
         secure: process.env.NODE_ENV === "production",
         path: "/",
-        maxAge: 60 * 60 * 24 * 365,
+        maxAge: GUEST_SESSION_SECONDS,
       });
     }
     return response;
