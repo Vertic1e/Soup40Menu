@@ -902,17 +902,17 @@ function AddDishesSheet({
               key={category.id}
               onClick={() => setActiveCategory(category.id)}
               className={`shrink-0 px-3 py-1.5 rounded-lg text-xs font-bold ${
-                activeCategory === category.id ? "bg-gray-900 text-white" : "bg-gray-100 text-gray-600"
+                activeCategory === category.id ? "bg-amber-500 text-white" : "bg-gray-100 text-gray-600"
               }`}
             >
-              {category.icon} {category.name}
+              {category.name}
             </button>
           ))}
           {hiddenItems.length > 0 && (
             <button
               onClick={() => setActiveCategory(STAFF_ONLY)}
               className={`shrink-0 px-3 py-1.5 rounded-lg text-xs font-bold ${
-                activeCategory === STAFF_ONLY ? "bg-gray-900 text-white" : "bg-gray-100 text-gray-600"
+                activeCategory === STAFF_ONLY ? "bg-amber-500 text-white" : "bg-gray-100 text-gray-600"
               }`}
             >
               🙈 Staff only
@@ -1120,7 +1120,7 @@ function SoldOutSheet({
             return (
               <div key={category.id} className="mb-4">
                 <p className="text-[11px] font-black uppercase tracking-wider text-gray-400 mb-1">
-                  {category.icon} {category.name}
+                  {category.name}
                 </p>
                 {list.map((item) => (
                   <div key={item.id} className="flex items-center justify-between py-2">

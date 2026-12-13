@@ -3,6 +3,7 @@
 import { useCallback, useEffect, useMemo, useState } from "react";
 import type { Category, MenuItem, MenuOption, RestaurantInfo } from "@/types/menu";
 import RestaurantFooter from "@/components/RestaurantFooter";
+import { DISH_PLACEHOLDER } from "@/lib/brand";
 
 type TicketItem = {
   id: number;
@@ -280,9 +281,8 @@ export default function TableOrder({
                     // eslint-disable-next-line @next/next/no-img-element
                     <img src={option.imageUrl} alt={option.name} className="w-full h-full object-cover" />
                   ) : (
-                    <div className="w-full h-full flex items-center justify-center text-5xl">
-                      {option.icon}
-                    </div>
+                    // eslint-disable-next-line @next/next/no-img-element
+                    <img src={DISH_PLACEHOLDER} alt="" className="w-full h-full object-contain p-5" />
                   )}
                 </div>
                 <div className="px-3 py-3">
@@ -331,7 +331,6 @@ export default function TableOrder({
               }}
               className="inline-flex items-center gap-1.5 rounded-full bg-white px-3 py-1.5 text-xs font-bold text-gray-700 shadow-sm"
             >
-              {options.find((option) => option.id === choice)?.icon}{" "}
               {options.find((option) => option.id === choice)?.name}
               <span className="text-amber-700">· change</span>
             </button>
@@ -358,14 +357,13 @@ export default function TableOrder({
               <button
                 key={category.id}
                 onClick={() => setActiveCategory(category.id)}
-                className="shrink-0 flex items-center gap-2 px-4 py-2.5 rounded-xl text-sm font-semibold transition"
+                className="shrink-0 px-4 py-2.5 rounded-xl text-sm font-semibold transition"
                 style={
                   activeTabId === category.id
-                    ? { background: "#fff", color: "#1a1a1a", boxShadow: "0 2px 8px rgba(0,0,0,0.08)" }
-                    : { background: "#ece8e1", color: "#888" }
+                    ? { background: "#f59e0b", color: "#fff", boxShadow: "0 4px 12px rgba(245,158,11,0.35)" }
+                    : { background: "#ece8e1", color: "#6b7280" }
                 }
               >
-                <span>{category.icon}</span>
                 {category.name}
               </button>
             ))}
@@ -394,9 +392,8 @@ export default function TableOrder({
                       loading="lazy"
                     />
                   ) : (
-                    <div className="w-full h-full flex items-center justify-center text-4xl">
-                      {categories.find((category) => category.id === item.categoryId)?.icon ?? "🍽️"}
-                    </div>
+                    // eslint-disable-next-line @next/next/no-img-element
+                    <img src={DISH_PLACEHOLDER} alt="" className="w-full h-full object-contain p-4" />
                   )}
                   {quantity > 0 && (
                     <span className="absolute top-2 right-2 min-w-7 h-7 px-1.5 rounded-full bg-amber-500 text-white text-xs font-bold flex items-center justify-center">

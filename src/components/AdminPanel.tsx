@@ -5,6 +5,7 @@ import type { RestaurantInfo, Category, MenuItem, MenuOption } from "@/types/men
 import LogoutButton from "@/components/LogoutButton";
 import BulkItemImport from "@/components/BulkItemImport";
 import SortableItems from "@/components/SortableItems";
+import { DISH_PLACEHOLDER } from "@/lib/brand";
 
 interface Props {
   info: RestaurantInfo | null;
@@ -18,8 +19,6 @@ interface Props {
 }
 
 type Tab = "restaurant" | "options" | "categories" | "items";
-
-const ICON_OPTIONS = ["🍽️", "🥤", "🍜", "🍖", "🦐", "🐟", "🍱", "🥗", "🍢", "🍡", "☕", "🍺", "🥂", "🍹", "🧃"];
 
 export default function AdminPanel({
   info,
@@ -326,7 +325,7 @@ export default function AdminPanel({
       }
       const category = categories.find((cat) => cat.id === categoryId);
       setCopyItem(null);
-      setCopyDone(`Copied “${item.name}” to ${category?.icon ?? ""} ${category?.name ?? "the category"}`);
+      setCopyDone(`Copied “${item.name}” to ${category?.name ?? "the category"}`);
       await onRefresh();
       window.setTimeout(() => setCopyDone(null), 3000);
     } finally {
@@ -646,29 +645,8 @@ export default function AdminPanel({
                     </div>
                   )}
                   <p className="text-[11px] text-gray-400 mt-1.5">
-                    Shown on the card customers tap after scanning. Without one the emoji below is used.
-                  </p>
-                </div>
-                <div>
-                  <label className={labelClass}>Icon (used when there is no photo)</label>
-                  <div className="flex flex-wrap gap-2">
-                    {ICON_OPTIONS.map((icon) => (
-                      <button
-                        key={icon}
-                        onClick={() => setOptionForm({ ...optionForm, icon })}
-                        className="w-9 h-9 rounded-xl text-xl flex items-center justify-center transition-all"
-                        style={
-                          optionForm.icon === icon
-                            ? { background: "#fef3c7", border: "2px solid #f59e0b" }
-                            : { background: "#f3f4f6" }
-                        }
-                      >
-                        {icon}
-                      </button>
-                    ))}
-                  </div>
-                  <p className="text-[11px] text-gray-400 mt-1.5">
-                    Another emoji is fine too — type it on the phone keyboard and it is used as is.
+                    Shown on the card customers tap after scanning. Without one the restaurant logo is
+                    used.
                   </p>
                 </div>
                 <div className="flex gap-2">
@@ -718,7 +696,12 @@ export default function AdminPanel({
                               className="w-10 h-10 rounded-xl object-cover flex-shrink-0"
                             />
                           ) : (
-                            <span className="text-2xl w-10 text-center">{option.icon}</span>
+                            // eslint-disable-next-line @next/next/no-img-element
+                            <img
+                              src={DISH_PLACEHOLDER}
+                              alt=""
+                              className="w-10 h-10 rounded-xl bg-gray-100 object-contain p-1 flex-shrink-0"
+                            />
                           )}
                           <div className="flex-1 min-w-0">
                             <p className="font-semibold text-gray-800 truncate">{option.name}</p>
@@ -795,21 +778,6 @@ export default function AdminPanel({
                   <label className={labelClass}>Name</label>
                   <input className={inputClass} value={catForm.name} onChange={(e) => setCatForm({ ...catForm, name: e.target.value })} placeholder="e.g. Food, Drink" />
                 </div>
-                <div>
-                  <label className={labelClass}>Icon</label>
-                  <div className="flex flex-wrap gap-2">
-                    {ICON_OPTIONS.map((icon) => (
-                      <button
-                        key={icon}
-                        onClick={() => setCatForm({ ...catForm, icon })}
-                        className="w-9 h-9 rounded-xl text-xl flex items-center justify-center transition-all"
-                        style={catForm.icon === icon ? { background: "#fef3c7", border: "2px solid #f59e0b" } : { background: "#f3f4f6" }}
-                      >
-                        {icon}
-                      </button>
-                    ))}
-                  </div>
-                </div>
                 {options.length > 0 && (
                   <div>
                     <label className={labelClass}>Shown after choosing</label>
@@ -835,7 +803,7 @@ export default function AdminPanel({
                                 : { background: "#fff", borderColor: "#e5e7eb", color: "#4b5563" }
                             }
                           >
-                            {option.icon} {option.name}
+                            {option.name}
                           </button>
                         );
                       })}
@@ -884,7 +852,6 @@ export default function AdminPanel({
               <div className="space-y-2">
                 {categories.map((cat, index) => (
                   <div key={cat.id} className="flex items-center gap-3 bg-white border border-gray-100 rounded-2xl px-4 py-3">
-                    <span className="text-2xl">{cat.icon}</span>
                     <span className="flex-1 font-semibold text-gray-800">
                       {cat.name}
                       {cat.hidden && (
@@ -964,7 +931,7 @@ export default function AdminPanel({
                     onChange={(e) => setItemForm({ ...itemForm, categoryId: Number(e.target.value) })}
                   >
                     {categories.map((cat) => (
-                      <option key={cat.id} value={cat.id}>{cat.icon} {cat.name}</option>
+                      <option key={cat.id} value={cat.id}>{cat.name}</option>
                     ))}
                   </select>
                 </div>
@@ -1010,6 +977,9 @@ export default function AdminPanel({
                     onChange={(e) => setItemForm({ ...itemForm, imageUrl: e.target.value })}
                     placeholder="…or paste image URL https://..."
                   />
+                  <p className="text-[11px] text-gray-400 mt-1.5">
+                    No photo? The restaurant logo is shown on the card instead.
+                  </p>
                   {itemForm.imageUrl && (
                     <div className="mt-2 flex items-center gap-3">
                       <div className="w-16 h-16 rounded-xl overflow-hidden border border-gray-200 bg-white flex items-center justify-center">
@@ -1074,7 +1044,7 @@ export default function AdminPanel({
                     <div key={cat.id}>
                       <div className="flex items-baseline justify-between mt-3 mb-2">
                         <p className="text-xs font-bold text-gray-400 uppercase tracking-widest">
-                          {cat.icon} {cat.name}
+                          {cat.name}
                           {cat.hidden && (
                             <span className="ml-2 text-[10px] font-bold text-gray-500 bg-gray-100 rounded px-1">
                               staff only
@@ -1087,7 +1057,6 @@ export default function AdminPanel({
                       </div>
                       <SortableItems
                         items={catItems}
-                        icon={cat.icon}
                         deletingId={deleting}
                         onReorder={reorderItems}
                         onEdit={startEditItem}
@@ -1146,7 +1115,6 @@ export default function AdminPanel({
                         : "border-amber-200 bg-white text-gray-800"
                     }`}
                   >
-                    <span className="block text-lg leading-none mb-1">{category.icon}</span>
                     {category.name}
                     {isHome && <span className="block text-[10px] font-normal text-gray-400">same category</span>}
                   </button>

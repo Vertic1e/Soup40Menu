@@ -3,6 +3,7 @@
 import { useState, useEffect, useCallback } from "react";
 import type { RestaurantInfo, Category, MenuItem } from "@/types/menu";
 import ItemLightbox from "@/components/ItemLightbox";
+import { DISH_PLACEHOLDER } from "@/lib/brand";
 import RestaurantFooter from "@/components/RestaurantFooter";
 
 export default function MenuPage() {
@@ -43,8 +44,6 @@ export default function MenuPage() {
   const filteredItems = menuItems.filter(
     (item) => item.categoryId === activeCategory && item.available
   );
-
-  const activeCategory_ = categories.find((c) => c.id === activeCategory);
 
   if (loading) {
     return (
@@ -130,15 +129,14 @@ export default function MenuPage() {
             <button
               key={cat.id}
               onClick={() => setActiveCategory(cat.id)}
-              className="flex-1 flex items-center justify-center gap-2 py-3 px-4 rounded-xl text-sm font-semibold transition-all"
+              className="flex-1 flex items-center justify-center py-3 px-4 rounded-xl text-sm font-semibold transition-all"
               style={
                 activeCategory === cat.id
-                  ? { background: "#fff", color: "#1a1a1a", boxShadow: "0 2px 8px rgba(0,0,0,0.08)" }
-                  : { background: "transparent", color: "#888" }
+                  ? { background: "#f59e0b", color: "#fff", boxShadow: "0 4px 12px rgba(245,158,11,0.35)" }
+                  : { background: "transparent", color: "#6b7280" }
               }
             >
-              <span className="text-base">{cat.icon}</span>
-              <span>{cat.name}</span>
+              {cat.name}
             </button>
           ))}
         </div>
@@ -170,9 +168,13 @@ export default function MenuPage() {
                       className="w-full h-full object-cover group-hover:scale-105 transition-transform duration-300"
                     />
                   ) : (
-                    <div className="w-full h-full flex items-center justify-center text-5xl">
-                      {activeCategory_?.icon ?? "🍽️"}
-                    </div>
+                    // No photo of its own: the restaurant logo instead of an emoji.
+                    // eslint-disable-next-line @next/next/no-img-element
+                    <img
+                      src={DISH_PLACEHOLDER}
+                      alt=""
+                      className="w-full h-full object-contain p-4"
+                    />
                   )}
                 </div>
                 <p

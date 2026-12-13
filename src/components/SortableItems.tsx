@@ -2,10 +2,10 @@
 
 import { useEffect, useMemo, useRef, useState } from "react";
 import type { MenuItem } from "@/types/menu";
+import { DISH_PLACEHOLDER } from "@/lib/brand";
 
 interface Props {
   items: MenuItem[];
-  icon: string;
   deletingId: number | null;
   onReorder: (ids: number[]) => void;
   onEdit: (item: MenuItem) => void;
@@ -20,7 +20,6 @@ interface Props {
  */
 export default function SortableItems({
   items,
-  icon,
   deletingId,
   onReorder,
   onEdit,
@@ -142,9 +141,12 @@ export default function SortableItems({
               // eslint-disable-next-line @next/next/no-img-element
               <img src={item.imageUrl} alt={item.name} className="w-10 h-10 rounded-xl object-cover flex-shrink-0" />
             ) : (
-              <div className="w-10 h-10 rounded-xl bg-gray-100 flex items-center justify-center text-xl flex-shrink-0">
-                {icon}
-              </div>
+              // eslint-disable-next-line @next/next/no-img-element
+              <img
+                src={DISH_PLACEHOLDER}
+                alt=""
+                className="w-10 h-10 rounded-xl bg-gray-100 object-contain p-1 flex-shrink-0"
+              />
             )}
 
             <div className="flex-1 min-w-0">
