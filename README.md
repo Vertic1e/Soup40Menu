@@ -241,6 +241,8 @@ once: the whole bill prints and the table is cleared for the next customer.
 - **Served** — marks the food as delivered without closing the bill.
 - **Cancel** — clears the table without payment (with confirmation).
 - **Kitchen** — opens the cook's screen (`/kitchen`) from the board.
+- **Receipt paper** — 80 mm or 58 mm, chosen in Admin → Menu → Info; it sets the
+  width the receipt prints at (see *Receipts*).
 - **Sold out** — a switch list of every dish; turning one off hides it from
   ordering instantly, in both the menu and the ordering page.
 - **Tables** — QR codes, add/rename/delete tables, printable table cards. Tap a
@@ -278,11 +280,45 @@ much smaller toolbox.
 
 ### Receipts
 
-`/admin/receipt/<bill>`: 80 mm thermal layout showing the whole bill and the
-total in USD **and** KHR with the rate used. When a discount was given it prints
+`/admin/receipt/<bill>`: thermal layout showing the whole bill and the total in
+USD **and** KHR with the rate used. When a discount was given it prints
 **Subtotal**, **Discount X %** (the money saved) and then the final **TOTAL**; a
-bill charged at 0 % only shows the total, exactly as before. It opens automatically after
-charging, and **Charge** is one tap — no cash entry, no change lines.
+bill charged at 0 % only shows the total, exactly as before.
+
+- **It prints where you are.** Charging no longer opens a new tab: the receipt is
+  laid out inside the board, hidden on screen, and the print dialog opens by
+  itself a moment after the bill is paid. The board is still there when you
+  close the dialog — no tab to find and close on a phone — and a small
+  **🧾 Table 3 · printed** bar stays at the bottom with **Print again** and
+  **Done** in case the dialog was cancelled or a second copy is wanted.
+- **Paper size** comes from **Admin → Menu → Info → Receipt paper**: *80 mm*
+  (standard roll) or *58 mm* (small roll). It drives the `@page` rule, so the
+  printer is already set to the right width and the dialog does not need
+  fiddling. Changing it affects the next receipt, not the ones already printed.
+- **Silent printing**: browsers always show the system print dialog once, and a
+  web page cannot bypass that. On an Android POS device the dialog goes to the
+  built-in printer after you pick it once; on a PC/mini-PC driving a USB or
+  Bluetooth thermal printer, run Chrome with `--kiosk-printing` and the dialog is
+  confirmed automatically, so a tap on **Charge** is all it takes.
+
+### Install it as an app
+
+The site is a **PWA**: open it once in the phone's browser and choose
+**Add to Home screen** (Chrome: menu ⋮ → *Install app* / *Add to Home screen*;
+iPhone: Share → *Add to Home Screen*). What you get:
+
+- its own icon on the home screen (a bowl of noodles, amber background) and its
+  own window — **no address bar, no browser buttons**, i.e. full screen;
+- it opens straight on the **bills board** (`/admin`), with long-press shortcuts
+  for **Kitchen**, **Menu** and **Tables & QR**;
+- the session survives, so the app does not ask for the PIN every time;
+- one app for the whole floor: the same install can open the kitchen screen or a
+  table's QR link, because the app scope covers the whole site.
+
+`/manifest.webmanifest` describes the app, `/sw.js` is a deliberately
+cache-free service worker (a live order board must never show stale bills) and
+the icons live in `public/icons/`. iOS needs the page opened in **Safari** to
+offer *Add to Home Screen*; Android works from Chrome.
 
 ### Where everything lives
 

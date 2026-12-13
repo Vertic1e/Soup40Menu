@@ -57,6 +57,7 @@ export function staticRestaurantInfo(): RestaurantInfo | null {
     logoUrl: restaurant.logoUrl ?? null,
     footerNote: restaurant.footerNote ?? null,
     discountPercent: 7,
+    receiptWidth: 80,
     updatedAt: null,
   };
 }

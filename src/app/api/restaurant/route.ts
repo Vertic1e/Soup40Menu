@@ -33,6 +33,7 @@ export async function PUT(req: Request) {
       logoUrl?: string | null;
       footerNote?: string | null;
       discountPercent?: number;
+      receiptWidth?: number;
     };
     const patch: Patch = {};
     const texts = ["name", "subtitle", "phone", "telegramUrl", "locationUrl", "wifiPassword", "logoUrl", "footerNote"] as const;
@@ -41,6 +42,11 @@ export async function PUT(req: Request) {
       if (value === undefined) continue;
       if (key === "name") patch.name = String(value ?? "").trim() || "Restaurant";
       else patch[key] = value === null ? null : String(value);
+    }
+    if (body.receiptWidth !== undefined) {
+      const width = Number(body.receiptWidth);
+      // only the two roll sizes thermal printers actually come in
+      if (Number.isFinite(width)) patch.receiptWidth = width === 58 ? 58 : 80;
     }
     if (body.discountPercent !== undefined) {
       const percent = Number(body.discountPercent);

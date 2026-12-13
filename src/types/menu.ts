@@ -10,6 +10,8 @@ export interface RestaurantInfo {
   footerNote: string | null;
   /** pre-filled discount on the charge screen, in percent */
   discountPercent: number;
+  /** receipt paper width in millimetres (58 or 80) */
+  receiptWidth: number;
   updatedAt: string | null;
 }
 
